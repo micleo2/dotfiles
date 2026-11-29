@@ -208,6 +208,7 @@ require("submap-edit")
 require("submap-topbar")
 require("submap-quickchat")
 require("private").load_common("ssh")
+require("private").load_common("sendto")
 -- SUPER + ? lists the submaps above with their activation keys; SUPER + /
 -- opens a searchable index of every entry in them. Both must come after the
 -- requires so every submap is registered.

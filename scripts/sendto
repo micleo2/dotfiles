@@ -1,0 +1,71 @@
+#!/bin/bash
+# sendto DEST [FILE...] — upload files to DEST, one notification each.
+# DEST is `ntfy:<topic>` (each file attached to its own message) or
+# `<host>:<dir>` (scp into that directory, directories included).
+# Files come from the arguments, or from a floating yazi chooser without any.
+# The ntfy server is `.server` in $DOTFILES_PRIVATE/common/quickshell/ntfy.json
+# (default ~/dotfiles-private), the same file the retro shell reads.
+# Deps: curl, jq, openssh, yazi, kitty, libnotify.
+
+dest=$1
+shift
+
+case $dest in
+ntfy:?*)
+	private=${DOTFILES_PRIVATE:-$HOME/dotfiles-private}/common
+	server=$(jq -r '.server // empty' "$private/quickshell/ntfy.json" 2>/dev/null)
+	shopt -s extglob
+	server=${server%%+(/)}
+	if [[ -z $server ]]; then
+		notify-send -u critical sendto "no server in $private/quickshell/ntfy.json"
+		exit 1
+	fi
+	send() {
+		if [[ ! -f $1 ]]; then
+			echo "not a regular file" >&2
+			return 1
+		fi
+		curl -sSf -o /dev/null -T "$1" -H "Filename: $(basename -- "$1")" "$server/${dest#ntfy:}"
+	}
+	;;
+?*:?*)
+	# The upload runs with no terminal, so a password or passphrase prompt
+	# would wait forever unseen; BatchMode turns it into a failure instead.
+	send() { scp -rq -o BatchMode=yes -o ConnectTimeout=10 -- "$1" "$dest/"; }
+	;;
+*)
+	notify-send -u critical sendto "usage: sendto ntfy:<topic>|<host>:<dir> [file...]"
+	exit 2
+	;;
+esac
+
+files=("$@")
+if ((${#files[@]} == 0)); then
+	state=${XDG_STATE_HOME:-$HOME/.local/state}/sendto
+	start=$(cat "$state/lastdir" 2>/dev/null)
+	[[ -d $start ]] || start=$HOME
+	chosen=$(mktemp)
+	trap 'rm -f "$chosen"' EXIT
+	# kitty blocks until yazi quits. The title prefix floats it (the kitty-float
+	# rule in hypr/window-workspace-rules.lua).
+	kitty --title "kitty-float: sendto $dest" yazi "$start" --chooser-file="$chosen"
+	mapfile -t files <"$chosen"
+	((${#files[@]} > 0)) || exit 0
+	mkdir -p "$state" && dirname -- "${files[0]}" >"$state/lastdir"
+fi
+
+notify-send -t 2000 sendto "sending ${#files[@]} to $dest"
+
+failed=0
+for file in "${files[@]}"; do
+	# scp reads a relative name containing a colon as a remote path.
+	file=$(realpath -- "$file")
+	name=$(basename -- "$file")
+	if err=$(send "$file" 2>&1 >/dev/null); then
+		notify-send sendto "sent $name to $dest"
+	else
+		notify-send -u critical sendto "failed: $name to $dest"$'\n'"$err"
+		failed=1
+	fi
+done
+exit $failed
