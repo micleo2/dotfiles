@@ -5,7 +5,7 @@ local M = {}
 local root = os.getenv("DOTFILES_PRIVATE") or (os.getenv("HOME") .. "/dotfiles-private")
 
 -- $HOSTNAME is a bash variable and is not in Hyprland's environment.
-local function hostname()
+function M.hostname()
 	local f = assert(io.open("/etc/hostname"), "dotfiles-private: cannot read /etc/hostname")
 	local name = f:read("l"):match("^%s*(.-)%s*$")
 	f:close()
@@ -51,7 +51,7 @@ end
 
 -- Runs <root>/hosts/<hostname>/hypr/<name>.lua and returns its result.
 function M.load_host(name)
-	return load(root .. "/hosts/" .. hostname() .. "/hypr", name)
+	return load(root .. "/hosts/" .. M.hostname() .. "/hypr", name)
 end
 
 return M

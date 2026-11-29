@@ -63,6 +63,7 @@ done
 
 ln -sf ~/dotfiles/scripts/retro-launcher ~/.local/bin/
 ln -sf ~/dotfiles/scripts/sendto ~/.local/bin/
+rm -f ~/.local/bin/ntfyupload # renamed to sendto
 
 sudo pacman -S --needed hypridle
 systemctl --user enable --now hypridle.service
