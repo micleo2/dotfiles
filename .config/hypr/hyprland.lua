@@ -106,6 +106,8 @@ hl.config({
 		fullscreen_on_one_column = true,
 		-- New columns take the full width instead of the default half.
 		column_width = 1.0,
+		-- SUPER+I's colresize +conf cycles these, so it toggles half/full.
+		explicit_column_widths = "0.5, 1.0",
 		direction = "right",
 		wrap_focus = true,
 	},
@@ -285,6 +287,25 @@ for key, actions in pairs(layoutAwareBinds) do
 		end
 	end)
 end
+
+-- SUPER+I: toggle the focused column between half and full width
+-- (scrolling), or the master column between half and two thirds (master).
+-- Hyprland can't report a workspace's mfact, so it is tracked here; a
+-- workspace starts at the 0.55 default, so the first press goes to 0.67.
+local master_wide = {}
+hl.bind(M("I"), function()
+	local workspace = hl.get_active_workspace()
+	if not workspace then
+		return
+	end
+	if workspace.tiled_layout == "scrolling" then
+		hl.dispatch(hl.dsp.layout("colresize +conf"))
+	elseif workspace.tiled_layout == "master" then
+		local wide = not master_wide[workspace.name]
+		master_wide[workspace.name] = wide
+		hl.dispatch(hl.dsp.layout(wide and "mfact exact 0.67" or "mfact exact 0.5"))
+	end
+end)
 
 -- Move window with M+arrows
 hl.bind(M("left"), hl.dsp.window.move({ direction = "left" }))
