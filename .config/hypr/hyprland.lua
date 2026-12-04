@@ -323,6 +323,7 @@ hl.bind(M(S("V")), hl.dsp.exec_cmd("cliphist list | retro-launcher -p clip | cli
 -- dictation
 hl.bind(M("R"), hl.dsp.exec_cmd("voxtype record start"))
 hl.bind(M("R"), hl.dsp.exec_cmd("voxtype record stop"), { release = true })
+hl.bind(M(S("R")), hl.dsp.exec_cmd("voxtype record toggle"))
 
 -- Laptop multimedia keys for volume and LCD brightness.
 -- Volume goes through the shell (taskbar/VolumeWidget.qml) rather than
