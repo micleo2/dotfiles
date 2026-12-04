@@ -78,6 +78,9 @@ Singleton {
         // falls back to its default: without the current transform a rotated
         // output snaps back to landscape.
         var transform = ipc.transform !== undefined ? Number(ipc.transform) : null;
+        // Same for bit depth: left out, a 10-bit output drops to 8-bit and
+        // Hyprland then warns on the next HDR / wide-gamut switch.
+        var tenBit = String(ipc.currentFormat || "").indexOf("2101010") !== -1;
 
         if (Hyprland.usingLua) {
             // This config drives Hyprland through the Lua plugin, which
@@ -86,11 +89,15 @@ Singleton {
             var rule = 'output = "' + monitor.name + '", mode = "' + mode + '", position = "auto", scale = "' + value + '"';
             if (transform !== null)
                 rule += ", transform = " + transform;
+            if (tenBit)
+                rule += ", bitdepth = 10";
             Quickshell.execDetached(["hyprctl", "eval", "hl.monitor({ " + rule + " })"]);
         } else {
             var args = monitor.name + "," + mode + ",auto," + value;
             if (transform !== null)
                 args += ",transform," + transform;
+            if (tenBit)
+                args += ",bitdepth,10";
             Quickshell.execDetached(["hyprctl", "keyword", "monitor", args]);
         }
         Settings.setMonitorScale(root.keyFor(monitor), scale);
@@ -147,6 +154,20 @@ Singleton {
 
         // Let Hyprland finish settling the new layout before overriding it.
         interval: 600
+        onTriggered: {
+            // Quickshell's cached scale is stale right after a monitor
+            // (re)appears; comparing against it re-applies a rule that was
+            // never needed and clobbers the configured one. Refresh first.
+            Hyprland.refreshMonitors();
+            reapplyCompare.restart();
+        }
+    }
+
+    Timer {
+        id: reapplyCompare
+
+        // refreshMonitors() lands asynchronously.
+        interval: 400
         onTriggered: root.reapply()
     }
 
