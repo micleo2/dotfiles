@@ -30,8 +30,10 @@ sudo pacman -S --needed quickshell cliphist libqalculate hyprpicker gpu-screen-r
 
 # from the AUR (paru is bootstrapped in arch-setup.sh):
 #   snappy-switcher  ALT+Tab switcher daemon
-#   voxtype-bin      push-to-talk dictation on SUPER+R
-# paru -S --needed snappy-switcher voxtype-bin
+#   voxtype-bin      dictation: hold SUPER+R, or toggle SUPER+SHIFT+R. The
+#                    onnx-avx512 variant runs Parakeet streaming; switch to
+#                    it with `sudo voxtype setup onnx --enable`
+# VOXTYPE_VARIANTS=onnx-avx512 paru -S --needed snappy-switcher voxtype-bin
 
 # quickshell configs: `qs -c retro` (bar, submaps, notifications, keyboard
 # layout viewer) lives in dotfiles, `qs -c gw-idle` in creative-synced.
