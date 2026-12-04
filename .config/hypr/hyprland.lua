@@ -320,8 +320,10 @@ hl.bind(M(S("right")), hl.dsp.layout("swapcol r"))
 require("universal-clipboard")
 hl.bind(M(S("V")), hl.dsp.exec_cmd("cliphist list | retro-launcher -p clip | cliphist decode | wl-copy && wl-paste"))
 
--- dictation
-hl.bind(M("R"), hl.dsp.exec_cmd("voxtype record start"))
+-- dictation. Hold is Whisper, typed on release: the --model override makes
+-- that one recording non-streaming, because streaming would type while SUPER
+-- is still held. Toggle uses the default engine (Parakeet streaming).
+hl.bind(M("R"), hl.dsp.exec_cmd("voxtype record start --model base.en"))
 hl.bind(M("R"), hl.dsp.exec_cmd("voxtype record stop"), { release = true })
 hl.bind(M(S("R")), hl.dsp.exec_cmd("voxtype record toggle"))
 
