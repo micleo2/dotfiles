@@ -50,6 +50,16 @@ sudo pacman -S --needed python-hid
 gh repo clone micleo2/keyboards ~/oss/keyboards
 ~/oss/keyboards/setup.sh
 
+# Claude usage chip and account switching (retro/services/agents, ported from
+# Omarchy). The chip appears once the claude CLI is signed in. Accounts are per
+# machine: add each extra one from the chip's popup ("Add account…"), which
+# signs in through a private Chromium window in kitty. Never copy
+# ~/.local/state/agent-accounts or ~/.claude/.credentials.json to another
+# machine: a refresh token works once, so two copies sign each other out. Never
+# /logout to change accounts either; it revokes the sign-in.
+#   chromium   private window for signing in an added account
+sudo pacman -S --needed chromium
+
 # make xdg-open detect real MIME types (mimetype reads shared-mime-info DB,
 # not libmagic which misclassifies 3D/font files)
 sudo pacman -S --needed perl-file-mimeinfo
