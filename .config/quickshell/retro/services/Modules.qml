@@ -35,6 +35,7 @@ Singleton {
         { id: "window", label: "Focused window", everywhere: true },
         { id: "clock", label: "Clock", everywhere: true },
         { id: "weather", label: "Weather", everywhere: true },
+        { id: "agents", label: "Claude usage", everywhere: true },
         { id: "tray", label: "Tray", everywhere: true },
         { id: "system", label: "System", everywhere: false },
         { id: "network", label: "Network", everywhere: false },

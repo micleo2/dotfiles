@@ -11,6 +11,7 @@ Popup 1.0 Popup.qml
 PopupControl 1.0 PopupControl.qml
 PopupField 1.0 PopupField.qml
 PopupIpc 1.0 PopupIpc.qml
+PopupMeter 1.0 PopupMeter.qml
 PopupRow 1.0 PopupRow.qml
 PopupSlider 1.0 PopupSlider.qml
 PopupToggle 1.0 PopupToggle.qml

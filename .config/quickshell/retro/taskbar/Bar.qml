@@ -148,6 +148,14 @@ Scope {
                         module: "weather"
                         sourceComponent: Widgets.WeatherWidget {}
                     }
+
+                    BarSlot {
+                        module: "agents"
+                        sourceComponent: Widgets.AgentsWidget {
+                            barScreen: root.modelData
+                            primary: root.primary
+                        }
+                    }
                 }
 
                 /*=== Right portion of bar ===*/

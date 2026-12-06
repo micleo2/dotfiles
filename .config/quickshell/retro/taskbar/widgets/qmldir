@@ -4,6 +4,7 @@ FocusedWindowWidget 1.0 FocusedWindowWidget.qml
 WorkspacesWidget 1.0 WorkspacesWidget.qml
 VolumeWidget 1.0 VolumeWidget.qml
 WeatherWidget 1.0 WeatherWidget.qml
+AgentsWidget 1.0 AgentsWidget.qml
 SysTrayWidget 1.0 SysTrayWidget.qml
 BatteryWidget 1.0 BatteryWidget.qml
 BluetoothWidget 1.0 BluetoothWidget.qml

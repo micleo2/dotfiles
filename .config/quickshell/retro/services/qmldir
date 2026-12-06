@@ -4,6 +4,7 @@ singleton Players 1.0 Players.qml
 singleton Brightness 1.0 Brightness.qml
 singleton Time 1.0 Time.qml
 singleton Weather 1.0 Weather.qml
+singleton Agents 1.0 Agents.qml
 singleton FocusedWindow 1.0 FocusedWindow.qml
 singleton Vpn 1.0 Vpn.qml
 singleton Addresses 1.0 Addresses.qml
