@@ -347,6 +347,22 @@ def refresh(provider: str, force: bool) -> dict[str, Any]:
   return record
 
 
+# Which of an account's open windows is fullest, named the way a person says
+# it: "5-hour", "weekly", "Fable weekly".
+def fullest_limit(limits: Any, now: dt.datetime) -> str:
+  open_windows = [
+    l for l in (limits if isinstance(limits, list) else [])
+    if isinstance(l, dict) and isinstance(l.get("percent"), (int, float)) and state.window_open(l, now)
+  ]
+  if not open_windows:
+    return ""
+  limit = max(open_windows, key=lambda l: float(l["percent"]))
+  if limit.get("scoped"):
+    name, _, window = str(limit.get("label") or "").rpartition(" ")
+    return f"{name} {window.lower()}".strip()
+  return {"5h": "5-hour", "7d": "weekly"}.get(str(limit.get("short") or ""), "")
+
+
 def alert(provider: str, previous: Any) -> Any:
   now = dt.datetime.now(dt.timezone.utc)
   name = state.PROVIDERS[provider]["name"]
@@ -374,10 +390,12 @@ def alert(provider: str, previous: Any) -> Any:
         body = f"Staying on {source['label']}. {soonest[1]['label']} resets in {state.duration(soonest[0] - now)}."
       return {"key": decision["alert"], "at": now_ms(), "title": f"All {name} accounts are over {registry['threshold']}%", "body": body, "target": ""}
     target = decision["to"]
+    which = fullest_limit(usage.get(source["id"]), now)
+    limit = f"its {which} limit" if which else f"a {name} limit"
     return {
       "key": decision["alert"],
       "at": now_ms(),
-      "title": f"{source['label']} is at {round(decision['fromPeak'])}% of a {name} limit",
+      "title": f"{source['label']} is at {round(decision['fromPeak'])}% of {limit}",
       "body": f"{target['label']} is at {round(decision['toPeak'])}%. Click to switch sessions to it.",
       "target": target["id"],
     }
