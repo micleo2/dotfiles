@@ -38,8 +38,7 @@ Ui.Chip {
             var a = Agents.active;
             if (a === null)
                 return "";
-            var mark = Agents.accounts.length > 1 ? a.label.charAt(0).toUpperCase() + " " : "";
-            return mark + (a.peak < 0 ? "--" : a.peak + "%");
+            return a.peak < 0 ? "--" : a.peak + "%";
         }
     }
 
