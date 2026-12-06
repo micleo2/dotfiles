@@ -148,14 +148,6 @@ Scope {
                         module: "weather"
                         sourceComponent: Widgets.WeatherWidget {}
                     }
-
-                    BarSlot {
-                        module: "agents"
-                        sourceComponent: Widgets.AgentsWidget {
-                            barScreen: root.modelData
-                            primary: root.primary
-                        }
-                    }
                 }
 
                 /*=== Right portion of bar ===*/
@@ -171,6 +163,14 @@ Scope {
                     BarSlot {
                         module: "tray"
                         sourceComponent: Widgets.SysTrayWidget {}
+                    }
+
+                    BarSlot {
+                        module: "agents"
+                        sourceComponent: Widgets.AgentsWidget {
+                            barScreen: root.modelData
+                            primary: root.primary
+                        }
                     }
 
                     // Laptop modules (wifi, bluetooth, display, idle, battery).
