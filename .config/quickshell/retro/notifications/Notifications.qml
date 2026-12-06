@@ -561,6 +561,16 @@ Singleton {
         notification.dismiss();
     }
 
+    function copyCode(notification) {
+        var code = String(root.viewOf(notification).code || "");
+        if (code === "")
+            return "";
+        // Ask clipboard managers to treat the code as sensitive.
+        Quickshell.execDetached(["wl-copy", "--sensitive", "--", code]);
+        notification.dismiss();
+        return code;
+    }
+
     function focusApp(notification) {
         // A rule may name the window outright; otherwise the sender's own
         // names, which are the raw ones, since a rule's header rewrite (a
@@ -627,6 +637,15 @@ Singleton {
         function invokeLast(): void {
             if (root.popups.length > 0)
                 root.invoke(root.popups[0]);
+        }
+
+        function copyCode(): string {
+            for (var i = 0; i < root.popups.length; i++) {
+                var code = root.copyCode(root.popups[i]);
+                if (code !== "")
+                    return "copied";
+            }
+            return "no code on screen";
         }
 
         function toggleDnd(): string {

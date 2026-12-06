@@ -21,6 +21,7 @@
 //   bypassDnd  true: shown even under do-not-disturb.
 //   appId      The window app id to focus on click, when the sender's name
 //              is not it (a PWA, say).
+//   code       A one-time code found in the text; the toast offers to copy it.
 //
 // Anything else a rule sets (`origin` below) is scratch for later rules.
 //
@@ -88,8 +89,9 @@ var RULES = [
         match: {
             origin: /(^|\.)messages\.google\.com$/
         },
-        apply: {
-            kind: "chat"
+        apply: function (v) {
+            v.kind = "chat";
+            v.code = oneTimeCode(v.body || v.summary);
         }
     },
 
@@ -137,6 +139,40 @@ var RULES = [
     //   match: function (v) { return /unsubscribe/i.test(v.body); },
     //   apply: { drop: true } },
 ];
+
+var CODE_WORD = /\b(code|otp|passcode|pin|one[- ]time|verification|2fa)\b/ig;
+// No lookbehind: Qt's regex engine rejects it. The leading group keeps out
+// amounts, decimals and phone numbers; an "X-" prefix (Google's "G-123456")
+// is allowed through and not copied.
+var CODE_DIGITS = /(^|[^\w.,$€£+#-])(?:[A-Z]-)?(\d{3}[ -]\d{3}|\d{4,8})(?!\w|[ .,-]\d)/g;
+
+// The digit run nearest a word like "code", or "" without such a word: a
+// message can carry an account suffix or a short-code sender as well.
+function oneTimeCode(text) {
+    text = String(text || "");
+    var words = [];
+    var m;
+    CODE_WORD.lastIndex = 0;
+    while ((m = CODE_WORD.exec(text)) !== null)
+        words.push([m.index, m.index + m[0].length]);
+    if (words.length === 0)
+        return "";
+    var best = "";
+    var bestGap = Infinity;
+    CODE_DIGITS.lastIndex = 0;
+    while ((m = CODE_DIGITS.exec(text)) !== null) {
+        var end = m.index + m[0].length;
+        var start = end - m[2].length;
+        for (var i = 0; i < words.length; i++) {
+            var gap = start >= words[i][1] ? start - words[i][1] : words[i][0] - end;
+            if (gap >= 0 && gap < bestGap) {
+                bestGap = gap;
+                best = m[2];
+            }
+        }
+    }
+    return best.replace(/[ -]/g, "");
+}
 
 function holds(view, field, want) {
     var have = view[field];

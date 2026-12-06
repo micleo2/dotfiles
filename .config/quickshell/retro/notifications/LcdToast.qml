@@ -40,6 +40,8 @@ Item {
     readonly property bool hasSummary: root.summary !== ""
     readonly property int bodyRow: root.hasSummary ? 2 : 1
     readonly property var body: TextUtil.wrap(root.view.body, root.columns, root.bodyRows + (root.hasSummary ? 0 : 1))
+    readonly property string code: String(root.view.code || "")
+    readonly property int codeRow: root.bodyRow + root.body.length
     readonly property var pictogram: Glyphs.pick(root.view.kind, root.view.appName, root.view.desktopEntry, root.summary, root.view.urgency, NotificationUrgency.Critical)
 
     readonly property bool expires: Notifications.expires(root.notification)
@@ -85,7 +87,7 @@ Item {
                     id: grid
 
                     columns: root.columns
-                    rows: root.bodyRow + root.body.length
+                    rows: root.codeRow + (root.code !== "" ? 1 : 0)
 
                     // Row 0: who, and when.
                     Lcd.CellText {
@@ -133,6 +135,15 @@ Item {
                             color: root.ink
                         }
                     }
+
+                    Lcd.CellText {
+                        visible: root.code !== ""
+                        grid: grid
+                        row: root.codeRow
+                        align: Text.AlignRight
+                        text: "[COPY " + root.code + "]"
+                        color: root.ink
+                    }
                 }
 
                 Lcd.LcdBars {
@@ -156,12 +167,16 @@ Item {
     }
 
     MouseArea {
+        id: clicks
+
         parent: bezel
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: (mouse) => {
-            if (mouse.button === Qt.LeftButton)
+            if (mouse.button === Qt.LeftButton && root.code !== "" && grid.mapFromItem(clicks, mouse.x, mouse.y).y >= grid.rowY(root.codeRow))
+                Notifications.copyCode(root.notification);
+            else if (mouse.button === Qt.LeftButton)
                 Notifications.invoke(root.notification);
             else if (mouse.button === Qt.MiddleButton)
                 Notifications.block(root.notification);
