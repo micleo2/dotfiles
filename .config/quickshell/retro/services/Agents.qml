@@ -38,7 +38,10 @@ Singleton {
                 var l = a.limits[j];
                 var open = !(l.resetsAtMs > 0) || l.resetsAtMs > root.now;
                 var percent = open ? Math.round(l.percent * 100) : 0;
-                peak = Math.max(peak, percent);
+                // As Omarchy's bar icon: a model's own allowance (Fable
+                // Weekly) stops only that model, so it never decides.
+                if (l.scoped !== true)
+                    peak = Math.max(peak, percent);
                 limits.push({
                     label: l.short || l.label,
                     percent: percent,
@@ -69,7 +72,7 @@ Singleton {
         return root.accounts.length > 0 ? root.accounts[0] : null;
     }
     readonly property bool ready: root.active !== null && root.active.signedIn
-    readonly property bool over: root.active !== null && root.active.peak >= root.threshold
+    readonly property bool over: root.active !== null && root.active.peak >= 90
 
     function span(ms) {
         var minutes = Math.max(1, Math.floor(ms / 60000));

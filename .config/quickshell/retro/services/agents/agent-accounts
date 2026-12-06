@@ -165,7 +165,7 @@ def scoped_limits(payload: dict[str, Any]) -> list[dict[str, Any]]:
       continue
     seen.add((name, kind))
     window = scoped_window(kind)
-    out.append({"label": f"{name} {window}".strip(), "short": name, "percent": percent, "resetsAt": normalize_reset_at(entry.get("resets_at"))})
+    out.append({"label": f"{name} {window}".strip(), "short": name, "scoped": True, "percent": percent, "resetsAt": normalize_reset_at(entry.get("resets_at"))})
   return out
 
 
