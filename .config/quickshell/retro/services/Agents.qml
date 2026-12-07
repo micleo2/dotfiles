@@ -6,13 +6,15 @@ import Quickshell.Io
 import "../notifications"
 
 // Subscription accounts for coding agents and their limits, as
-// services/agents/agent-accounts keeps them. That script is the only thing
-// that touches logins; this reads the usage record it writes.
+// agent-accounts (in machine-sync, ~/oss/selfhosted/machine-archives) keeps
+// them. It is the only thing that touches logins; this reads the usage record
+// it writes. machine-sync's agentd checks the limits every five minutes, as it
+// does on every machine, so the record stays fresh with no timer here.
 Singleton {
     id: root
 
     readonly property bool enabled: Modules.on("agents")
-    readonly property string script: Quickshell.shellDir + "/services/agents/agent-accounts"
+    readonly property string script: Quickshell.env("HOME") + "/.local/bin/agent-accounts"
     readonly property string recordPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/agent-accounts/usage/claude.json"
 
     property var record: null
@@ -22,7 +24,6 @@ Singleton {
     property string switching: ""
     readonly property bool checking: poller.running || forced.running
 
-    readonly property int threshold: root.record && root.record.threshold ? root.record.threshold : 95
     readonly property double checkedAt: root.record && root.record.checkedAt ? root.record.checkedAt : 0
 
     // Each account with its limits as they read now: a window whose reset
@@ -153,14 +154,12 @@ Singleton {
         root.terminal(["relogin", id]);
     }
 
-    // Every 15 minutes, every three once the account in use is within 15
-    // points of the threshold.
+    // When the popup opens: agentd keeps the record fresh otherwise, and the
+    // usage endpoint refuses callers that ask often.
     Command {
         id: poller
 
         command: [root.script, "refresh"]
-        polling: root.enabled
-        interval: root.active !== null && root.active.peak >= root.threshold - 15 ? 180000 : 900000
         onCollected: (text) => {
             root.ingest(text.trim());
             view.reload();
