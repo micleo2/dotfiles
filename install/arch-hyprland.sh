@@ -51,9 +51,11 @@ gh repo clone micleo2/keyboards ~/oss/keyboards
 ~/oss/keyboards/setup.sh
 
 # Claude usage chip and account switching (retro/services/Agents.qml). It runs
-# agent-accounts, which machine-sync installs in ~/.local/bin (uv tool install
-# 'git+https://git.michael7.me/mal/machine-archives#subdirectory=sync'); its
-# agentd keeps the limits fresh. The chip appears once the claude CLI is signed
+# agent-accounts, which machine-sync installs in ~/.local/bin; its agentd keeps
+# the limits fresh. Install machine-sync with the one command the machines
+# panel's "Add machine" shows on the sessions page (uv tool install … &&
+# machine-sync setup <url> <code>): it writes its own door ssh_config and keys
+# in ~/.config/machine-sync, so ~/.ssh/config needs no machine-archives host. The chip appears once the claude CLI is signed
 # in. Accounts are per machine: add each extra one from the chip's popup ("Add
 # account…"), which signs in through a private Chromium window in kitty. Never copy
 # ~/.local/state/agent-accounts or ~/.claude/.credentials.json to another
