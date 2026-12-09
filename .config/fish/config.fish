@@ -53,7 +53,7 @@ abbr --add ta 'tmux a -t'
 abbr --add tn 'tmux new -s'
 
 # quickly add an absoulte path to clipboard
-abbr --add rp --set-cursor 'realpath % | wl-copy -n'
+abbr --add rp --set-cursor 'realpath % | wl-copy -n 2>/dev/null'
 function append_wl_copy -d "append wl-copy to current or last command"
     set -l cmd (commandline)
     # If the current typed line is empty, grab the last line.
@@ -61,7 +61,7 @@ function append_wl_copy -d "append wl-copy to current or last command"
         set cmd $history[1]
     end
     # Append the pipe and update the command line buffer
-    commandline -r "$cmd | wl-copy -n"
+    commandline -r "$cmd | wl-copy -n 2>/dev/null"
 end
 bind -M insert \ec append_wl_copy
 bind \ec append_wl_copy
