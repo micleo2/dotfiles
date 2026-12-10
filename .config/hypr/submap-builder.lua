@@ -24,12 +24,37 @@ local function json_escape(s)
 	return s
 end
 
+-- Keys are bound by their xkb keysym name ("slash"), but the overlay should
+-- show the character on the keycap ("/"). Only the last part of a chord is a
+-- keysym; modifiers like SHIFT stay spelled out.
+local KEYSYM_GLYPHS = {
+	slash = "/",
+	backslash = "\\",
+	comma = ",",
+	period = ".",
+	semicolon = ";",
+	apostrophe = "'",
+	grave = "`",
+	minus = "-",
+	equal = "=",
+	bracketleft = "[",
+	bracketright = "]",
+}
+
+local function display_key(key)
+	local prefix, keysym = key:match("^(.-)([^+]+)$")
+	return prefix .. (KEYSYM_GLYPHS[keysym:lower()] or keysym)
+end
+
 -- The overlay renders one text row per entry ("<key> -> <label>"), nothing
 -- else -- so the payload carries nothing else.
 local function submap_ipc_payload(submap_name, submap_options_per_key)
 	local parts = {}
 	for key, submap_opt in pairs(submap_options_per_key) do
-		table.insert(parts, string.format('{"key":"%s","label":"%s"}', json_escape(key), json_escape(submap_opt.label)))
+		table.insert(
+			parts,
+			string.format('{"key":"%s","label":"%s"}', json_escape(display_key(key)), json_escape(submap_opt.label))
+		)
 	end
 	local json = string.format('{"submap":"%s","entries":[%s]}', json_escape(submap_name), table.concat(parts, ","))
 	-- The payload is embedded in a single-quoted sh -c command.
