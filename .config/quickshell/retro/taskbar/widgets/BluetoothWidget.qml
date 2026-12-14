@@ -82,6 +82,7 @@ Ui.Chip {
     // BlueZ would refuse its reconnects; trusting and connecting once paired
     // makes one click do what bluetoothctl's pair/trust/connect does.
     property var pairingTarget: null
+    property bool restorePairable: false
 
     function activate(device) {
         if (device.connected) {
@@ -93,7 +94,20 @@ Ui.Chip {
             return;
         }
         root.pairingTarget = device;
+        // On a non-pairable adapter the kernel still pairs, but asks for no
+        // bonding (hci_io_capa_request_evt), so the key is never stored:
+        // Paired without Bonded, refused with br-connection-refused once
+        // bluetoothd restarts. AirPods did exactly this.
+        root.restorePairable = !root.adapter.pairable;
+        root.adapter.pairable = true;
         device.pair();
+    }
+
+    function endPairing() {
+        root.pairingTarget = null;
+        if (root.restorePairable && root.adapter)
+            root.adapter.pairable = false;
+        root.restorePairable = false;
     }
 
     function settlePairing() {
@@ -101,11 +115,14 @@ Ui.Chip {
         if (!device)
             return;
         if (device.paired) {
-            root.pairingTarget = null;
+            root.endPairing();
             device.trusted = true;
-            device.connect();
+            // Pairing leaves the ACL link up, and Quickshell's connect() bails
+            // on Connected ("is already connected") without asking BlueZ to
+            // connect the profiles, so the audio never comes up.
+            Quickshell.execDetached(["bluetoothctl", "connect", device.address]);
         } else if (!device.pairing) {
-            root.pairingTarget = null;
+            root.endPairing();
         }
     }
 
@@ -249,7 +266,7 @@ Ui.Chip {
                     if (modelData.connected && modelData.batteryAvailable)
                         return Math.round(modelData.battery * 100) + "%";
                     if (modelData.paired)
-                        return "paired";
+                        return modelData.bonded ? "paired" : "not saved";
                     return "";
                 }
                 selected: modelData.connected
