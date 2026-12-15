@@ -247,17 +247,6 @@ hl.bind(
 -- Toggle top bar (SUPER+T is the top bar submap, see submap-topbar.lua)
 hl.bind(M(S("T")), hl.dsp.exec_cmd("qs -c retro ipc call topbar toggle"))
 
--- Off while trying app focus instead of workspaces: apps are reached through
--- SUPER+A, SUPER+D and ALT+Tab. Set to true to bring the number keys back.
-local number_keys = false
-for i = 1, number_keys and 10 or 0 do
-	local key = i % 10 -- 10 maps to key 0
-	-- Switch workspaces with mainMod + [0-9]
-	hl.bind(M(key), hl.dsp.focus({ workspace = i }))
-	-- Move active window to a workspace with mainMod + SHIFT + [0-9]
-	hl.bind(M(S(key)), hl.dsp.window.move({ workspace = i }))
-end
-
 -- Back to the last app, never to another window of this one (ALT+Tab does that)
 hl.bind(M("d"), require("beside").last_app)
 -- Close the split that SUPER+B made, keeping the focused window
