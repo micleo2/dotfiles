@@ -249,8 +249,8 @@ hl.bind(M(S("T")), hl.dsp.exec_cmd("qs -c retro ipc call topbar toggle"))
 
 -- Back to the last app, never to another window of this one (ALT+Tab does that)
 hl.bind(M("d"), require("beside").last_app)
--- Close the split that SUPER+B made, keeping the focused window
-hl.bind(M(S("B")), require("beside").close)
+-- Close the split that SUPER+S made, keeping the focused window
+hl.bind(M(S("S")), require("beside").close)
 
 -- Layout-aware hjkl
 local layoutAwareBinds = {
