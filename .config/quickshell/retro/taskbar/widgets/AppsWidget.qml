@@ -6,12 +6,15 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Widgets
 
-// One icon per running app on this bar's monitor, however many windows it
-// has: the app-focus counterpart of WorkspacesWidget, drawn the same way. A
-// click goes to the app's last focused window, or on to its next one when
-// the app already has focus.
+// What is open on this bar's monitor, one cell per place to go: the
+// app-focus counterpart of WorkspacesWidget, drawn the same way. An app is
+// one cell however many windows it has. A split (two windows on a split-<n>
+// workspace, see hypr/beside.lua) is one cell with both icons, set like a
+// fraction, and its windows no longer count towards their apps' own cells.
+//
+// A click goes to the place's last focused window, or on to its next one
+// when it already has focus.
 Ui.Chip {
     id: root
 
@@ -20,11 +23,11 @@ Ui.Chip {
     readonly property var windows: Hyprland.toplevels.values.filter(w => {
         return root.appId(w) !== "" && w.monitor !== null && w.monitor.name === root.barScreen.name;
     })
-    // App ids in the order their first window opened.
-    readonly property var apps: Array.from(new Set(root.windows.map(w => root.appId(w))))
-    readonly property bool available: root.apps.length > 0
+    // Place names, in the order their first window opened.
+    readonly property var places: Array.from(new Set(root.windows.map(w => root.placeOf(w))))
+    readonly property bool available: root.places.length > 0
 
-    // App id -> address of its last focused window.
+    // Place -> address of its last focused window.
     property var lastFocused: ({})
 
     visible: root.available
@@ -34,12 +37,31 @@ Ui.Chip {
         return w.wayland ? String(w.wayland.appId) : "";
     }
 
-    function activate(id) {
-        const own = root.windows.filter(w => root.appId(w) === id);
+    function inSplit(w) {
+        return w.workspace !== null && /^split-\d+$/.test(w.workspace.name);
+    }
+
+    // Strings, so a cell survives its windows changing.
+    function placeOf(w) {
+        return root.inSplit(w) ? "split:" + w.workspace.name : "app:" + root.appId(w);
+    }
+
+    // A split's windows come left one first. Positions are only as fresh as
+    // the last refreshToplevels (see `positions`).
+    function windowsIn(place) {
+        const own = root.windows.filter(w => root.placeOf(w) === place);
+        if (!place.startsWith("split:"))
+            return own;
+        const x = w => w.lastIpcObject && w.lastIpcObject.at ? w.lastIpcObject.at[0] : 0;
+        return own.sort((a, b) => x(a) - x(b));
+    }
+
+    function activate(place) {
+        const own = root.windowsIn(place);
         if (own.length === 0)
             return;
         const current = own.findIndex(w => w.wayland.activated);
-        const last = own.findIndex(w => w.address === root.lastFocused[id]);
+        const last = own.findIndex(w => w.address === root.lastFocused[place]);
         const next = current >= 0 ? (current + 1) % own.length : Math.max(0, last);
         Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${own[next].address}" })`);
     }
@@ -47,7 +69,7 @@ Ui.Chip {
     function remember() {
         const w = Hyprland.activeToplevel;
         if (w && root.appId(w) !== "")
-            root.lastFocused[root.appId(w)] = w.address;
+            root.lastFocused[root.placeOf(w)] = w.address;
     }
 
     Component.onCompleted: root.remember()
@@ -58,6 +80,20 @@ Ui.Chip {
         function onActiveToplevelChanged() {
             root.remember();
         }
+
+        function onRawEvent(event) {
+            if (event.name === "movewindowv2")
+                positions.restart();
+        }
+    }
+
+    // Windows are moved into a split one by one and may then swap sides.
+    Timer {
+        id: positions
+
+        interval: 60
+        running: true
+        onTriggered: Hyprland.refreshToplevels()
     }
 
     RowLayout {
@@ -66,7 +102,7 @@ Ui.Chip {
 
         Repeater {
             model: ScriptModel {
-                values: root.apps
+                values: root.places
             }
 
             Rectangle {
@@ -75,10 +111,15 @@ Ui.Chip {
                 required property string modelData
                 required property int index
 
-                readonly property bool focused: cell.modelData === FocusedWindow.application_name
-                readonly property bool urgent: root.windows.some(w => w.urgent && root.appId(w) === cell.modelData)
+                readonly property var own: root.windowsIn(cell.modelData)
+                readonly property bool split: cell.modelData.startsWith("split:") && cell.own.length > 1
+                readonly property bool focused: cell.own.some(w => w.wayland.activated)
+                readonly property bool urgent: cell.own.some(w => w.urgent)
+                // The divider takes the left two pixels of every cell but the first.
+                readonly property int inset: cell.index > 0 ? 2 : 0
+                readonly property int iconSize: Config.settings.bar.trayIconSize
 
-                implicitWidth: 28
+                implicitWidth: cell.split ? cell.iconSize * 2 + cell.inset : 28
                 Layout.fillHeight: true
                 color: cell.urgent ? Config.colors.urgent : (cell.focused || mouse.containsMouse ? Config.colors.shadow : Config.colors.base)
 
@@ -89,23 +130,51 @@ Ui.Chip {
                     color: Config.colors.outline
                 }
 
-                IconImage {
-                    id: icon
+                Item {
+                    anchors.fill: parent
+                    anchors.leftMargin: cell.inset
 
-                    // Centred in what the divider leaves of the cell.
-                    anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: cell.index > 0 ? 1 : 0
-                    implicitSize: Config.settings.bar.trayIconSize
-                    source: AppInfo.icon(cell.modelData)
-                    visible: icon.status === Image.Ready
-                }
+                    AppIcon {
+                        visible: !cell.split
+                        anchors.centerIn: parent
+                        app: cell.own.length > 0 ? root.appId(cell.own[0]) : ""
+                        size: cell.iconSize
+                    }
 
-                // No icon for this app: a plain window.
-                Ui.Glyph {
-                    anchors.centerIn: icon
-                    visible: icon.source.toString() === "" || icon.status === Image.Error
-                    text: "web_asset"
-                    size: Config.settings.bar.trayIconSize
+                    // The left window over the right one, across a slash.
+                    Loader {
+                        anchors.fill: parent
+                        active: cell.split
+
+                        sourceComponent: Item {
+                            id: fraction
+
+                            readonly property int small: Math.round(cell.iconSize * 0.78)
+
+                            AppIcon {
+                                x: 2
+                                y: 1
+                                app: root.appId(cell.own[0])
+                                size: fraction.small
+                            }
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 2
+                                height: fraction.height * 1.12
+                                rotation: 27
+                                antialiasing: true
+                                color: Config.colors.outline
+                            }
+
+                            AppIcon {
+                                x: fraction.width - width - 2
+                                y: fraction.height - height - 1
+                                app: cell.own.length > 1 ? root.appId(cell.own[1]) : ""
+                                size: fraction.small
+                            }
+                        }
+                    }
                 }
 
                 MouseArea {
