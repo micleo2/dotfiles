@@ -11,7 +11,12 @@ import Quickshell.Wayland
 Scope {
     id: root
 
-    property bool active: false
+    // The submap Hyprland is in. A key pressed right after the activation key
+    // leaves the submap before its `display` call gets here, so that call
+    // alone must not open the overlay.
+    property string current: ""
+    property bool previewing: false
+    readonly property bool active: root.previewing || (root.submapName !== "" && root.current === root.submapName)
     property var entries: []
     property string submapName: ""
 
@@ -45,7 +50,6 @@ Scope {
             const data = JSON.parse(payload);
             root.submapName = data.submap ?? "";
             root.entries = data.entries;
-            root.active = true;
         }
 
         function preview(): void {
@@ -53,7 +57,7 @@ Scope {
                 root.entries = root.default_entries;
                 root.submapName = "preview";
             }
-            root.active = !root.active;
+            root.previewing = !root.previewing;
         }
     }
 
@@ -62,7 +66,7 @@ Scope {
 
         function onRawEvent(event) {
             if (event.name === "submap")
-                root.active = root.submapName !== "" && event.data === root.submapName;
+                root.current = event.data;
         }
     }
 
@@ -102,6 +106,7 @@ Scope {
                 anchors.fill: parent
                 entries: root.entries
                 submapName: root.submapName
+                maxWidth: overlayWindow.modelData.width - 40
             }
         }
     }

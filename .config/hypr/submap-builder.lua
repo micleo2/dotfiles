@@ -26,7 +26,8 @@ end
 
 -- Keys are bound by their xkb keysym name ("slash"), but the overlay should
 -- show the character on the keycap ("/"). Only the last part of a chord is a
--- keysym; modifiers like SHIFT stay spelled out.
+-- keysym. A shifted key is written S(c) to keep the overlay narrow; other
+-- modifiers stay spelled out.
 local KEYSYM_GLYPHS = {
 	slash = "/",
 	backslash = "\\",
@@ -43,18 +44,32 @@ local KEYSYM_GLYPHS = {
 
 local function display_key(key)
 	local prefix, keysym = key:match("^(.-)([^+]+)$")
-	return prefix .. (KEYSYM_GLYPHS[keysym:lower()] or keysym)
+	local glyph = KEYSYM_GLYPHS[keysym:lower()] or keysym
+	if prefix == "SHIFT+" then
+		return "S(" .. glyph:lower() .. ")"
+	end
+	return prefix .. glyph
 end
 
 -- The overlay renders one text row per entry ("<key> -> <label>"), nothing
--- else -- so the payload carries nothing else.
+-- else -- so the payload carries nothing else. An entry's `short` replaces its
+-- label here, where a long one widens its whole column; the keybind index
+-- keeps the full label. A SHIFT variant is a mark on its entry, not a row.
 local function submap_ipc_payload(submap_name, submap_options_per_key)
 	local parts = {}
 	for key, submap_opt in pairs(submap_options_per_key) do
-		table.insert(
-			parts,
-			string.format('{"key":"%s","label":"%s"}', json_escape(display_key(key)), json_escape(submap_opt.label))
-		)
+		if not submap_opt.is_variant then
+			local variant = submap_opt.shift
+			table.insert(
+				parts,
+				string.format(
+					'{"key":"%s","label":"%s","shift":"%s"}',
+					json_escape(display_key(key)),
+					json_escape(submap_opt.short or submap_opt.label),
+					json_escape(variant and (variant.short or variant.label) or "")
+				)
+			)
+		end
 	end
 	local json = string.format('{"submap":"%s","entries":[%s]}', json_escape(submap_name), table.concat(parts, ","))
 	-- The payload is embedded in a single-quoted sh -c command.
@@ -134,8 +149,22 @@ local function claim(submap_name, submap_activation_key)
 	claimed_keys[submap_activation_key] = submap_name
 end
 
+-- An entry's `shift` is a second entry, bound to SHIFT + the same key.
+local function with_shift_variants(submap_options_per_key)
+	local expanded = {}
+	for key, submap_opt in pairs(submap_options_per_key) do
+		expanded[key] = submap_opt
+		if submap_opt.shift then
+			submap_opt.shift.is_variant = true
+			expanded["SHIFT+" .. key:upper()] = submap_opt.shift
+		end
+	end
+	return expanded
+end
+
 function M.define_submap(submap_name, submap_activation_key, submap_options_per_key)
 	claim(submap_name, submap_activation_key)
+	submap_options_per_key = with_shift_variants(submap_options_per_key)
 
 	for key, submap_opt in pairs(submap_options_per_key) do
 		local where = submap_name .. "[" .. key .. "]"

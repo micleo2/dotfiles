@@ -8,23 +8,27 @@ import ".."
 // The submap cheat sheet as a Game & Watch LCD module in the OSD's frame:
 // hard offset shadow, outlined bezel, dark face. Inside, a header row with
 // the submap's name and one character grid of entries, sorted and flowing
-// down each column then on to the next, like `ls`. The trigger key is drawn
-// in the urgent colour, the rest of the label in the text colour: the colour
-// change is the highlight, so a chord like SUPER+A needs no bar.
+// down each column then on to the next, like `ls`. The trigger key is lit:
+// face-coloured text on a solid bar of ink, like the launcher's selected row.
+// A coloured letter is not enough, the palette's orange is barely lighter
+// than the face. An entry that also takes SHIFT ends in an arrow, and the
+// header says what SHIFT does.
 Item {
     id: root
 
     property var entries: []
     property string submapName: ""
 
-    // Entries per column. Fewer means a wider, shorter module.
-    property int perColumn: 4
+    // Entries per column, at least. Fewer means a wider, shorter module;
+    // columns get longer when the module would be wider than `maxWidth`.
+    property int minPerColumn: 4
+    property real maxWidth: Infinity
     // Blank cells between columns.
     property int gap: 2
 
     readonly property color ink: Config.colors.text
-    // The trigger key, the palette's alert colour.
-    readonly property color key: Config.colors.urgent
+    // The trigger key, on its bar of ink.
+    readonly property color key: Config.colors.base
 
     readonly property var sortedEntries: root.entries.slice().sort((a, b) => String(a.label).localeCompare(String(b.label)))
 
@@ -55,18 +59,40 @@ Item {
         };
     }
 
+    readonly property string shiftMark: "⇧"
+    // "⇧ new": what the marked entries do with SHIFT held.
+    readonly property string shiftLegend: {
+        const uses = [];
+        for (const entry of root.entries) {
+            if (entry.shift && uses.indexOf(entry.shift) < 0)
+                uses.push(entry.shift);
+        }
+        return uses.length > 0 ? root.shiftMark + " " + uses.join("/") : "";
+    }
+
     // Every entry placed on the grid in cells: its row, the column's start
     // cell, and the three pieces of its text. Columns are as wide as their
     // longest entry, so a column of short labels does not pay for a long
     // one elsewhere.
     readonly property var layout: {
+        const room = (root.maxWidth - 2 * bezel.pad - bezel.shadowOffset) / keyGrid.cellWidth;
+        let perColumn = root.minPerColumn;
+        let placed = root.place(perColumn);
+        while (placed.columns > room && perColumn < root.sortedEntries.length)
+            placed = root.place(++perColumn);
+        return placed;
+    }
+
+    function place(perColumn) {
         const cells = [];
         let x = 0;
-        for (let i = 0; i < root.sortedEntries.length; i += root.perColumn) {
-            const group = root.sortedEntries.slice(i, i + root.perColumn);
+        for (let i = 0; i < root.sortedEntries.length; i += perColumn) {
+            const group = root.sortedEntries.slice(i, i + perColumn);
             let width = 0;
             for (let r = 0; r < group.length; r++) {
                 const part = root.splitLabel(String(group[r].key), String(group[r].label));
+                if (group[r].shift)
+                    part.post += root.shiftMark;
                 cells.push({
                     row: r,
                     x: x,
@@ -80,12 +106,13 @@ Item {
         }
         return {
             columns: Math.max(1, x - root.gap),
+            rows: Math.max(1, Math.min(perColumn, root.sortedEntries.length)),
             cells: cells
         };
     }
 
     readonly property int columns: root.layout.columns
-    readonly property int rows: Math.max(1, Math.min(root.perColumn, root.sortedEntries.length))
+    readonly property int rows: root.layout.rows
     readonly property string label: TextUtil.fit(root.submapName.toUpperCase(), root.columns)
 
     implicitWidth: bezel.width + bezel.shadowOffset
@@ -109,6 +136,14 @@ Item {
                     text: root.label
                     color: root.ink
                 }
+
+                Lcd.CellText {
+                    grid: headerGrid
+                    align: Text.AlignRight
+                    text: root.shiftLegend
+                    visible: root.label.length + root.shiftLegend.length < root.columns
+                    color: root.ink
+                }
             }
 
             // The entries.
@@ -117,6 +152,20 @@ Item {
 
                 columns: root.columns
                 rows: root.rows
+
+                marks: Repeater {
+                    model: root.layout.cells
+
+                    Rectangle {
+                        required property var modelData
+
+                        x: (modelData.x + modelData.pre.length) * keyGrid.cellWidth
+                        y: keyGrid.rowY(modelData.row)
+                        width: modelData.key.length * keyGrid.cellWidth - 1
+                        height: keyGrid.cellHeight - 1
+                        color: root.ink
+                    }
+                }
 
                 Repeater {
                     model: root.layout.cells
