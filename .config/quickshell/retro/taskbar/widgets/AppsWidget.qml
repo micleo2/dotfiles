@@ -9,7 +9,7 @@ import Quickshell.Hyprland
 
 // What is open on this bar's monitor, one cell per place to go: the
 // app-focus counterpart of WorkspacesWidget, drawn the same way. An app is
-// one cell however many windows it has, with their number in its corner. A
+// one cell however many windows it has, with a mark for each under it. A
 // split (two windows on a split-<n> workspace, see hypr/beside.lua) is one
 // cell with both icons, set like a fraction, and its windows no longer count
 // towards their apps' own cells.
@@ -114,6 +114,7 @@ Ui.Chip {
 
                 readonly property var own: root.windowsIn(cell.modelData)
                 readonly property bool split: cell.modelData.startsWith("split:") && cell.own.length > 1
+                readonly property bool counted: !cell.split && cell.own.length > 1
                 readonly property bool focused: cell.own.some(w => w.wayland.activated)
                 readonly property bool urgent: cell.own.some(w => w.urgent)
                 // The divider takes the left two pixels of every cell but the first.
@@ -137,31 +138,30 @@ Ui.Chip {
 
                     AppIcon {
                         visible: !cell.split
-                        anchors.centerIn: parent
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        // Up, to make room for the marks.
+                        y: cell.counted ? 1 : Math.round((parent.height - height) / 2)
                         app: cell.own.length > 0 ? root.appId(cell.own[0]) : ""
                         size: cell.iconSize
                     }
 
-                    // How many windows the cell stands for, once it is more
-                    // than the one its icon already says.
-                    Rectangle {
-                        visible: !cell.split && cell.own.length > 1
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 1
-                        width: Math.max(height, count.implicitWidth + 5)
-                        height: 11
-                        radius: height / 2
-                        color: Config.colors.highlight
-                        border.width: 1
-                        border.color: Config.colors.outline
+                    // A mark per window, once there is more than the one the
+                    // icon already says. Past four they run together into a
+                    // line: more than can be told at a glance.
+                    Row {
+                        visible: cell.counted
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - 4
+                        spacing: 2
 
-                        Ui.Label {
-                            id: count
+                        Repeater {
+                            model: cell.own.length > 4 ? 1 : cell.own.length
 
-                            anchors.centerIn: parent
-                            text: cell.own.length
-                            size: 10
+                            Rectangle {
+                                width: cell.own.length > 4 ? cell.iconSize : 3
+                                height: 3
+                                color: Config.colors.text
+                            }
                         }
                     }
 
