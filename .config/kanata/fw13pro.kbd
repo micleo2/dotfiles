@@ -12,7 +12,7 @@ esc
 tab  q    w    e    r    t    y    u    i    o    p
 caps a    s    d    f    g    h    j    k    l
 lsft z    x    c    v    b    n    m    comm .    ⁄    rsft
-;; lctl lalt spc  rmet ralt
+ralt
 )
 
 (deflayer base
@@ -20,7 +20,7 @@ caps
 _    _    _    _    _    _    _    _    _    _    _
 @cap _    _    @d   @f   _    _    _    _    _
 @oss _    _    _    _    _    _    _    _    _    _    @oss
-;; @lck _    _    @bsw lrld
+@app
 )
 
 (deflayer nav
@@ -28,7 +28,7 @@ _
 _    _    _    _    _    _    _    @Ctb tab  @Stb @CStb
 _    _    _    _    _    _    left down up   rght
 _    _    _    _    _    _    bspc _    home end  _    _
-;; _    _    ret  _    _
+_
 )
 
 (defvar
@@ -41,6 +41,10 @@ _    _    _    _    _    _    bspc _    home end  _    _
   cap (tap-hold-release $tap-time $hold-time esc lctl)
   d (tap-hold-release $tap-time $hold-time d lalt)
   f (tap-hold-release $tap-time $hold-time f (layer-toggle nav))
+
+  ;; --- held for the one-key app binds (dotfiles-private common/hypr/apps.lua) ---
+  ;; hyper without shift, so shift + letter stays its own bind; LCAG in QMK
+  app (multi lctl lalt lmet)
 
   ;; --- one shot ---
   oss (one-shot 2000 lsft)
