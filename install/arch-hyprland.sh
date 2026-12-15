@@ -29,11 +29,20 @@ sudo pacman -S --needed quickshell cliphist libqalculate hyprpicker gpu-screen-r
   wl-clipboard gtk3 playerctl wireplumber grim slurp jq libnotify tesseract tesseract-data-eng wtype
 
 # from the AUR (paru is bootstrapped in arch-setup.sh):
-#   snappy-switcher  ALT+Tab switcher daemon
 #   voxtype-bin      dictation: hold SUPER+R, or toggle SUPER+SHIFT+R. The
 #                    onnx-avx512 variant runs Parakeet streaming; switch to
 #                    it with `sudo voxtype setup onnx --enable`
-# VOXTYPE_VARIANTS=onnx-avx512 paru -S --needed snappy-switcher voxtype-bin
+# VOXTYPE_VARIANTS=onnx-avx512 paru -S --needed voxtype-bin
+
+# ALT+Tab switcher. Built from a pinned commit: release 4.5.0 (the AUR one)
+# leaves out windows on named workspaces under hyprland 0.57, so every split.
+# Go back to the AUR package once a newer release is out.
+snappy=$(mktemp -d) &&
+  git clone https://github.com/OpalAayan/snappy-switcher "$snappy" &&
+  git -C "$snappy" checkout -q b04077e04a0ed628257fdffbaac54bb0b0d2cd5f &&
+  make -C "$snappy" &&
+  install -Dm755 "$snappy/snappy-switcher" ~/.local/bin/snappy-switcher
+ln -sfn ~/dotfiles/.config/snappy-switcher ~/.config/snappy-switcher
 
 # quickshell configs: `qs -c retro` (bar, submaps, notifications, keyboard
 # layout viewer) lives in dotfiles, `qs -c gw-idle` in creative-synced.
