@@ -20,6 +20,5 @@ Singleton {
     }
 
     readonly property bool should_show: root.application_name !== ""
-    readonly property string application_icon_path: AppInfo.icon(root.application_name)
     readonly property string application_display_name: AppInfo.name(root.application_name)
 }
