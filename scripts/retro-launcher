@@ -3,17 +3,29 @@
 # stdin, the chosen line on stdout, exit 1 when nothing was chosen.
 #
 #   -p, --prompt TEXT   label on the module's header
+#   --index             print the chosen line's number, from 1, not its text
+#   --number            a plain 1-9 takes that line at once
+#   --select N          start on line N
 set -u
 
 prompt=""
+index=false
+number=false
+select=1
 while [ $# -gt 0 ]; do
   case $1 in
     -p | --prompt)
       prompt=${2-}
       shift
       ;;
+    --index) index=true ;;
+    --number) number=true ;;
+    --select)
+      select=${2-}
+      shift
+      ;;
     -h | --help)
-      sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
   esac
@@ -26,7 +38,7 @@ trap 'rm -rf "$dir"' EXIT
 cat >"$dir/items"
 mkfifo "$dir/out" || exit 1
 
-qs -c retro ipc call launcher dmenu "$dir" "$prompt" >/dev/null || exit 1
+qs -c retro ipc call launcher pick "$dir" "$prompt" "$index" "$number" "$select" >/dev/null || exit 1
 
 # Read-write, so the open never blocks and a dead shell hits the timeout.
 exec 3<>"$dir/out"

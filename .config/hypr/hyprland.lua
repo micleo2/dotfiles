@@ -101,6 +101,8 @@ hl.config({
 	},
 	master = {
 		new_status = "slave",
+		-- Splits (beside.lua) start out even; SUPER+I widens one side.
+		mfact = 0.5,
 	},
 	scrolling = {
 		fullscreen_on_one_column = true,
@@ -166,13 +168,11 @@ hl.gesture({
 	direction = "horizontal",
 	action = "workspace",
 })
--- Same as SUPER + D: back to the previous workspace.
+-- Same as SUPER + D: back to where the last window was.
 hl.gesture({
 	fingers = 3,
 	direction = "down",
-	action = function()
-		hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
-	end,
+	action = require("beside").back,
 })
 
 -- Four-finger horizontal swipes cycle tabs in the focused app. Same down/up
@@ -231,7 +231,6 @@ hl.bind(M(S("G")), hl.dsp.window.resize(), { mouse = true })
 
 -- Apps on hotkeys
 hl.bind(M("Space"), hl.dsp.exec_cmd("qs -c retro ipc call launcher apps"))
-hl.bind(M("S"), hl.dsp.exec_cmd("kitty"))
 
 -- Alt+Tab: standard MRU switching
 hl.bind("ALT + Tab", hl.dsp.exec_cmd("snappy-switcher next --mod alt"), { description = "Snappy Switcher" })
@@ -247,7 +246,10 @@ hl.bind(
 -- Toggle top bar (SUPER+T is the top bar submap, see submap-topbar.lua)
 hl.bind(M(S("T")), hl.dsp.exec_cmd("qs -c retro ipc call topbar toggle"))
 
-for i = 1, 10 do
+-- Off while trying app focus instead of workspaces: apps are reached through
+-- SUPER+A, SUPER+D and ALT+Tab. Set to true to bring the number keys back.
+local number_keys = false
+for i = 1, number_keys and 10 or 0 do
 	local key = i % 10 -- 10 maps to key 0
 	-- Switch workspaces with mainMod + [0-9]
 	hl.bind(M(key), hl.dsp.focus({ workspace = i }))
@@ -255,8 +257,8 @@ for i = 1, 10 do
 	hl.bind(M(S(key)), hl.dsp.window.move({ workspace = i }))
 end
 
--- Toggle between last focused workspace
-hl.bind(M("d"), hl.dsp.focus({ workspace = "previous" }))
+-- Back to the last window that is not on screen
+hl.bind(M("d"), require("beside").back)
 hl.bind(M(S("d")), hl.dsp.focus({ urgent_or_last = true }))
 hl.bind(M("Tab"), hl.dsp.focus({ last = true }))
 
@@ -291,8 +293,13 @@ end
 -- SUPER+I: toggle the focused column between half and full width
 -- (scrolling), or the master column between half and two thirds (master).
 -- Hyprland can't report a workspace's mfact, so it is tracked here; a
--- workspace starts at the 0.55 default, so the first press goes to 0.67.
+-- workspace starts at 0.5, so the first press goes to 0.67.
 local master_wide = {}
+hl.on("workspace.created", function(workspace)
+	if workspace then
+		master_wide[workspace.name] = nil
+	end
+end)
 hl.bind(M("I"), function()
 	local workspace = hl.get_active_workspace()
 	if not workspace then

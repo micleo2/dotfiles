@@ -13,7 +13,8 @@ import ".."
 //
 // Enter accepts, Shift+Enter hands back the typed text (dmenu only),
 // Escape and Ctrl+C cancel. Up/Down, Ctrl+J/K, Ctrl+N/P and Tab walk the
-// rows, PageUp/PageDown by a page, Alt+1..9,0 pick a visible row. Ctrl+U
+// rows, PageUp/PageDown by a page, Alt+1..9,0 pick a visible row, and in a
+// numbered list a plain 1..9 takes the line of that number. Ctrl+U
 // clears the query, the rest of the line editing is readline's
 // (Ui.Readline). A click picks a row, the wheel moves the selection.
 Item {
@@ -186,6 +187,8 @@ Item {
                     Launcher.select(root.first + row);
                     Launcher.accept();
                 }
+            } else if (!root.apps && Launcher.numbered && !ctrl && !alt && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                Launcher.take(event.key - Qt.Key_0);
             } else if (!Ui.Readline.handle(input, event)) {
                 return;
             }

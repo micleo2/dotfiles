@@ -20,6 +20,11 @@ Singleton {
     property string prompt: ""
     // The dmenu call being served: its directory, or "" for none.
     property string dmenuDir: ""
+    // Options of that call: answer with the line's number, take a plain 1-9
+    // as a choice, and the line (from 1) to start on.
+    property bool answerIndex: false
+    property bool numbered: false
+    property int startLine: 1
 
     // {text, detail, icon, id, line, search}: `search` is what fzf sees,
     // `line` is what dmenu hands back. The apps list is derived, not
@@ -88,8 +93,20 @@ Singleton {
         root.apps();
     }
 
-    function dmenu(dir, prompt) {
+    // Numbered mode: line `n` of the whole list, whatever the filter shows.
+    function take(n) {
+        var at = root.matches.indexOf(n - 1);
+        if (at < 0)
+            return;
+        root.select(at);
+        root.accept();
+    }
+
+    function dmenu(dir, prompt, answerIndex, numbered, startLine) {
         root.answer("");
+        root.answerIndex = answerIndex;
+        root.numbered = numbered;
+        root.startLine = startLine;
         root.dmenuDir = dir;
         root.prompt = prompt;
         reader.command = ["cat", "--", dir + "/items"];
@@ -116,7 +133,7 @@ Singleton {
             Quickshell.execDetached(["gtk-launch", item.id + ".desktop"]);
             root.dismiss();
         } else {
-            root.answer(item.line);
+            root.answer(root.answerIndex ? String(root.matches[root.selected] + 1) : item.line);
             root.dismiss();
         }
     }
@@ -127,7 +144,8 @@ Singleton {
             root.accept();
             return;
         }
-        root.answer(root.query);
+        if (!root.answerIndex)
+            root.answer(root.query);
         root.dismiss();
     }
 
@@ -286,6 +304,7 @@ Singleton {
             root.dmenuItems = out;
             root.mode = "dmenu";
             root.open();
+            root.select(root.startLine - 1);
         }
     }
 
@@ -302,8 +321,8 @@ Singleton {
             root.toggle();
         }
 
-        function dmenu(dir: string, prompt: string): void {
-            root.dmenu(dir, prompt);
+        function pick(dir: string, prompt: string, index: bool, number: bool, select: int): void {
+            root.dmenu(dir, prompt, index, number, select);
         }
 
         function dismiss(): void {
