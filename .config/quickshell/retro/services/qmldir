@@ -5,6 +5,7 @@ singleton Brightness 1.0 Brightness.qml
 singleton Time 1.0 Time.qml
 singleton Weather 1.0 Weather.qml
 singleton Agents 1.0 Agents.qml
+singleton AppInfo 1.0 AppInfo.qml
 singleton FocusedWindow 1.0 FocusedWindow.qml
 singleton Vpn 1.0 Vpn.qml
 singleton Addresses 1.0 Addresses.qml

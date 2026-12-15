@@ -1,6 +1,7 @@
 module TaskbarWidgets
 ClockWidget 1.0 ClockWidget.qml
 FocusedWindowWidget 1.0 FocusedWindowWidget.qml
+AppsWidget 1.0 AppsWidget.qml
 WorkspacesWidget 1.0 WorkspacesWidget.qml
 VolumeWidget 1.0 VolumeWidget.qml
 WeatherWidget 1.0 WeatherWidget.qml

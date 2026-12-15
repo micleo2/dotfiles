@@ -125,6 +125,13 @@ Scope {
                     }
 
                     BarSlot {
+                        module: "apps"
+                        sourceComponent: Widgets.AppsWidget {
+                            barScreen: root.modelData
+                        }
+                    }
+
+                    BarSlot {
                         module: "window"
                         sourceComponent: Widgets.FocusedWindowWidget {}
                     }
