@@ -9,9 +9,10 @@ import Quickshell.Hyprland
 
 // What is open on this bar's monitor, one cell per place to go: the
 // app-focus counterpart of WorkspacesWidget, drawn the same way. An app is
-// one cell however many windows it has. A split (two windows on a split-<n>
-// workspace, see hypr/beside.lua) is one cell with both icons, set like a
-// fraction, and its windows no longer count towards their apps' own cells.
+// one cell however many windows it has, with their number in its corner. A
+// split (two windows on a split-<n> workspace, see hypr/beside.lua) is one
+// cell with both icons, set like a fraction, and its windows no longer count
+// towards their apps' own cells.
 //
 // A click goes to the place's last focused window, or on to its next one
 // when it already has focus.
@@ -139,6 +140,29 @@ Ui.Chip {
                         anchors.centerIn: parent
                         app: cell.own.length > 0 ? root.appId(cell.own[0]) : ""
                         size: cell.iconSize
+                    }
+
+                    // How many windows the cell stands for, once it is more
+                    // than the one its icon already says.
+                    Rectangle {
+                        visible: !cell.split && cell.own.length > 1
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 1
+                        width: Math.max(height, count.implicitWidth + 5)
+                        height: 11
+                        radius: height / 2
+                        color: Config.colors.highlight
+                        border.width: 1
+                        border.color: Config.colors.outline
+
+                        Ui.Label {
+                            id: count
+
+                            anchors.centerIn: parent
+                            text: cell.own.length
+                            size: 10
+                        }
                     }
 
                     // The left window over the right one, across a slash.
