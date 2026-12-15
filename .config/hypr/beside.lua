@@ -28,7 +28,7 @@ end
 
 -- Addresses, so a closed window is just one that is no longer found.
 local last_partner = {}
--- {anchor, target, focus_new, expires}: the launch that should land beside.
+-- {anchor, target, expires}: the launch that should land beside.
 local pending
 -- {verb, anchor, windows}: what the open window list shows.
 local choices
@@ -169,11 +169,11 @@ local function join(w, name, home, follow)
 end
 
 -- Put `guest` beside `anchor`, replacing what was there. The anchor keeps
--- its side and focus.
+-- its side; the guest gets focus.
 local function pair(anchor, guest, guest_home)
 	local old = partner(anchor)
 	if same(old, guest) then
-		return
+		return focus(guest)
 	end
 	local name = in_split(anchor) and anchor.workspace.name or free_split()
 	if not name then
@@ -201,11 +201,12 @@ local function pair(anchor, guest, guest_home)
 	end
 	join(anchor, name, anchor_home, true)
 	join(guest, name, home)
-	focus(anchor)
 	if on_right then
-		hl.dispatch(hl.dsp.layout("swapwithmaster"))
+		-- Acts on the focused window.
 		focus(anchor)
+		hl.dispatch(hl.dsp.layout("swapwithmaster"))
 	end
+	focus(guest)
 
 	last_partner[anchor.address] = guest.address
 	last_partner[guest.address] = anchor.address
@@ -232,8 +233,8 @@ local function launch_alone(target)
 	launch(target)
 end
 
-local function launch_beside(target, anchor, focus_new)
-	pending = { anchor = anchor.address, target = target, focus_new = focus_new, expires = os.time() + LAUNCH_SECONDS }
+local function launch_beside(target, anchor)
+	pending = { anchor = anchor.address, target = target, expires = os.time() + LAUNCH_SECONDS }
 	launch(target)
 end
 
@@ -373,8 +374,10 @@ function M.beside(target)
 		local all, other = windows_of(target), partner(here)
 		local rest = without(all, here, other)
 		if #rest == 0 then
-			if not contains(all, other) and (#all == 0 or target.multi) then
-				launch_beside(target, here, false)
+			if contains(all, other) then
+				focus(other)
+			elseif #all == 0 or target.multi then
+				launch_beside(target, here)
 			end
 		elseif #rest == #all or #rest == 1 then
 			pair(here, rest[1])
@@ -384,13 +387,12 @@ function M.beside(target)
 	end
 end
 
--- Another window of a multi app, alone or beside. Asked for empty, to be
--- used, so it takes focus.
+-- Another window of a multi app, alone or beside.
 function M.new(target, verb)
 	return function()
 		local here = anchor_window()
 		if verb == "beside" and here then
-			launch_beside(target, here, true)
+			launch_beside(target, here)
 		else
 			launch_alone(target)
 		end
@@ -413,12 +415,20 @@ function M.toggle()
 	end
 end
 
--- The last used window that is not on this workspace. Unlike the previous
--- workspace, it cannot be one that a split has since emptied.
-function M.back()
-	local workspace = hl.get_active_workspace()
+-- End the split, keeping this window on screen. Nothing when alone.
+function M.close()
+	local here = anchor_window()
+	if here and partner(here) then
+		unpair(here)
+	end
+end
+
+-- The last used window of another app, so two windows of one app never lead
+-- to each other. ALT+Tab is the one that goes to any last window.
+function M.last_app()
+	local here = hl.get_active_window()
 	local target = windows(function(w)
-		return not workspace or w.workspace.name ~= workspace.name
+		return not here or w.class ~= here.class
 	end)[1]
 	if target then
 		focus(target)
@@ -490,9 +500,6 @@ local function land(w)
 	pending = nil
 	if anchor and (active == nil or same(active, w) or same(active, anchor)) then
 		pair(anchor, w, launched.target.home)
-		if launched.focus_new then
-			focus(w)
-		end
 	end
 end
 
