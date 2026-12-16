@@ -8,7 +8,6 @@
 --   not_title  Lua patterns; a window whose title matches one is not this app
 --   launch     command that opens a window
 --   multi      launching again opens another window
---   home       workspace a new window opens on
 -- With no class, prefix or title the app is started every time.
 --
 -- A split is two tiled windows alone on a workspace named split-<n>. Each
@@ -170,7 +169,7 @@ end
 
 -- Put `guest` beside `anchor`, replacing what was there. The anchor keeps
 -- its side; the guest gets focus.
-local function pair(anchor, guest, guest_home)
+local function pair(anchor, guest)
 	local old = partner(anchor)
 	if same(old, guest) then
 		return focus(guest)
@@ -192,7 +191,7 @@ local function pair(anchor, guest, guest_home)
 	local left_behind = not same(anchor, partner(guest)) and partner(guest) or nil
 	-- A window that opened inside the split goes where its anchor goes.
 	local anchor_home = home_tag(anchor) or anchor.workspace.name
-	local home = guest_home or (in_split(guest) and anchor_home or guest.workspace.name)
+	local home = in_split(guest) and anchor_home or guest.workspace.name
 	if old and home_tag(old) then
 		send_home(old)
 	end
@@ -227,9 +226,6 @@ local function launch(target)
 end
 
 local function launch_alone(target)
-	if target.home then
-		hl.dispatch(hl.dsp.focus({ workspace = selector(target.home) }))
-	end
 	launch(target)
 end
 
@@ -499,7 +495,7 @@ local function land(w)
 	end
 	pending = nil
 	if anchor and (active == nil or same(active, w) or same(active, anchor)) then
-		pair(anchor, w, launched.target.home)
+		pair(anchor, w)
 	end
 end
 
