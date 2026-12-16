@@ -99,7 +99,7 @@ prepend_rules = [{ url = "*.md", use = ["inlyne", "edit"] }]
 # 	{ url = "*", use = [ "open", "reveal" ] },
 # ]
 #
-# [tasks]
+[tasks]
 # file_workers     = 3
 # plugin_workers   = 5
 # fetch_workers    = 5
@@ -108,7 +108,7 @@ prepend_rules = [{ url = "*.md", use = ["inlyne", "edit"] }]
 # bizarre_retry    = 3
 # image_alloc      = 536870912  # 512MB
 # image_bound      = [ 10000, 10000 ]
-# suppress_preload = false
+suppress_preload = true
 #
 [plugin]
 # fetchers = [
