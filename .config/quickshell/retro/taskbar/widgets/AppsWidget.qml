@@ -24,8 +24,18 @@ Ui.Chip {
     readonly property var windows: Hyprland.toplevels.values.filter(w => {
         return root.appId(w) !== "" && w.monitor !== null && w.monitor.name === root.barScreen.name;
     })
-    // Place names, in the order their first window opened.
-    readonly property var places: Array.from(new Set(root.windows.map(w => root.placeOf(w))))
+    // Place names, in the order their apps were opened (AppOrder). A split
+    // goes by the earlier of its two apps, after that app's own cell; which
+    // side each is on does not matter, so swapping them moves nothing.
+    readonly property var places: {
+        const ranks = {};
+        for (const w of root.windows) {
+            const place = root.placeOf(w);
+            const rank = AppOrder.rank(root.appId(w)) + (place.startsWith("split:") ? 0.5 : 0);
+            ranks[place] = Math.min(ranks[place] ?? rank, rank);
+        }
+        return Object.keys(ranks).sort((a, b) => ranks[a] - ranks[b] || (a < b ? -1 : 1));
+    }
     readonly property bool available: root.places.length > 0
 
     // Place -> address of its last focused window.
