@@ -479,23 +479,6 @@ local function list_app(target, verb, wanted, here, other)
 	choose_from(list, lines, verb, target.name .. (verb == "beside" and " beside" or ""), "--number --select " .. selected)
 end
 
--- Every window but this one, last used first.
-function M.search(verb)
-	return function()
-		local here = hl.get_active_window()
-		local list = windows(function(w)
-			return not same(w, here)
-		end)
-		local lines = {}
-		for i, w in ipairs(list) do
-			lines[i] = w.title .. "  " .. w.class
-		end
-		if #list > 0 then
-			choose_from(list, lines, verb, verb == "beside" and "beside" or "go to", "")
-		end
-	end
-end
-
 ---------------
 ---- VERBS ----
 ---------------
