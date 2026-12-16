@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 
 // What is open on this bar's monitor, one cell per place to go. An app is
 // one cell however many windows it has, with a mark for each under it. A
@@ -92,6 +93,14 @@ Ui.Chip {
         Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${own[next].address}" })`);
     }
 
+    // To the cell `by` places along, stopping at either end.
+    function step(by) {
+        const at = root.places.findIndex(place => root.windowsIn(place).some(w => w.wayland.activated));
+        const to = at < 0 ? (by > 0 ? 0 : root.places.length - 1) : at + by;
+        if (to >= 0 && to < root.places.length)
+            root.activate(root.places[to]);
+    }
+
     function remember() {
         const w = Hyprland.activeToplevel;
         if (w && root.appId(w) !== "")
@@ -99,6 +108,20 @@ Ui.Chip {
     }
 
     Component.onCompleted: root.remember()
+
+    // The three-finger swipe (hypr/hyprland.lua). One bar per monitor, each
+    // with its own apps.
+    IpcHandler {
+        target: "apps-" + root.barScreen.name
+
+        function next(): void {
+            root.step(1);
+        }
+
+        function previous(): void {
+            root.step(-1);
+        }
+    }
 
     Connections {
         target: Hyprland

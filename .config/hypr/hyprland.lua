@@ -163,13 +163,18 @@ hl.config({
 	},
 })
 
--- Through the open apps; past the last one there is nothing to make.
-hl.gesture({
-	fingers = 3,
-	direction = "horizontal",
-	action = "workspace",
-})
-hl.config({ gestures = { workspace_swipe_create_new = false } })
+-- Along the apps on the bar, which knows their order. Hyprland's own workspace
+-- swipe takes named workspaces newest first, the other way round.
+local function swipe_apps(step)
+	return function()
+		local monitor = hl.get_active_monitor()
+		if monitor then
+			hl.dispatch(hl.dsp.exec_cmd("qs -c retro ipc call apps-" .. monitor.name .. " " .. step))
+		end
+	end
+end
+hl.gesture({ fingers = 3, direction = "left", action = swipe_apps("next") })
+hl.gesture({ fingers = 3, direction = "right", action = swipe_apps("previous") })
 -- Same as SUPER + D: back to the last app.
 hl.gesture({
 	fingers = 3,
