@@ -13,6 +13,9 @@ import Quickshell.Hyprland
 // cell with both icons, set like a fraction, and its windows no longer count
 // towards their apps' own cells.
 //
+// An app without a letter of its own has its number beside the icon: the key
+// that goes to it (the guests in hypr/beside.lua).
+//
 // A click goes to the place's last focused window, or on to its next one
 // when it already has focus.
 Ui.Chip {
@@ -57,13 +60,26 @@ Ui.Chip {
     }
 
     // A split's windows come left one first. Positions are only as fresh as
-    // the last refreshToplevels (see `positions`).
+    // the last refreshToplevels (see `details`).
     function windowsIn(place) {
         const own = root.windows.filter(w => root.placeOf(w) === place);
         if (!place.startsWith("split:"))
             return own;
         const x = w => w.lastIpcObject && w.lastIpcObject.at ? w.lastIpcObject.at[0] : 0;
         return own.sort((a, b) => x(a) - x(b));
+    }
+
+    // The guest numbers on these windows, "" when there are none.
+    function numbersOf(windows) {
+        const found = new Set();
+        for (const w of windows) {
+            for (const tag of w.lastIpcObject?.tags ?? []) {
+                const number = String(tag).match(/^guest-(\d)\*?$/);
+                if (number)
+                    found.add(number[1]);
+            }
+        }
+        return Array.from(found).join(" ");
     }
 
     function activate(place) {
@@ -92,14 +108,15 @@ Ui.Chip {
         }
 
         function onRawEvent(event) {
-            if (event.name === "movewindowv2")
-                positions.restart();
+            if (event.name === "movewindowv2" || event.name === "openwindow")
+                details.restart();
         }
     }
 
-    // Windows are moved into a split one by one and may then swap sides.
+    // Positions and tags are not pushed. Windows are moved into a split one by
+    // one and may then swap sides, and a new one is numbered after it opens.
     Timer {
-        id: positions
+        id: details
 
         interval: 60
         running: true
@@ -124,13 +141,14 @@ Ui.Chip {
                 readonly property var own: root.windowsIn(cell.modelData)
                 readonly property bool split: cell.modelData.startsWith("split:") && cell.own.length > 1
                 readonly property bool counted: !cell.split && cell.own.length > 1
+                readonly property string number: root.numbersOf(cell.own)
                 readonly property bool focused: cell.own.some(w => w.wayland.activated)
                 readonly property bool urgent: cell.own.some(w => w.urgent)
                 // The divider takes the left two pixels of every cell but the first.
                 readonly property int inset: cell.index > 0 ? 2 : 0
                 readonly property int iconSize: Config.settings.bar.trayIconSize
 
-                implicitWidth: cell.split ? cell.iconSize * 2 + cell.inset : 28
+                implicitWidth: (cell.split ? cell.iconSize * 2 + cell.inset : 28) + numberSpace.width
                 Layout.fillHeight: true
                 color: cell.urgent ? Config.colors.urgent : (cell.focused || mouse.containsMouse ? Config.colors.shadow : Config.colors.base)
 
@@ -144,6 +162,7 @@ Ui.Chip {
                 Item {
                     anchors.fill: parent
                     anchors.leftMargin: cell.inset
+                    anchors.rightMargin: numberSpace.width
 
                     AppIcon {
                         visible: !cell.split
@@ -207,6 +226,22 @@ Ui.Chip {
                                 size: fraction.small
                             }
                         }
+                    }
+                }
+
+                Item {
+                    id: numberSpace
+
+                    anchors.right: parent.right
+                    width: cell.number === "" ? 0 : Math.round(numberLabel.implicitWidth) + 1
+                    height: parent.height
+
+                    Ui.Label {
+                        id: numberLabel
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: -2
+                        text: cell.number
                     }
                 }
 

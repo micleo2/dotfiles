@@ -20,5 +20,6 @@ Singleton {
     }
 
     readonly property bool should_show: root.application_name !== ""
-    readonly property string application_display_name: AppInfo.name(root.application_name)
+    // A Steam game's class is only an id; its title is the name.
+    readonly property string application_display_name: root.application_name.startsWith("steam_app_") ? (Hyprland.activeToplevel?.title ?? "") : AppInfo.name(root.application_name)
 }

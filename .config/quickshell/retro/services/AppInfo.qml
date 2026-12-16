@@ -37,6 +37,11 @@ Singleton {
         if (path !== "")
             return path;
 
+        // Steam installs an icon per game, under the same id as the class.
+        const game = appId.match(/^steam_app_(\d+)$/);
+        if (game !== null)
+            return Quickshell.iconPath("steam_icon_" + game[1], true);
+
         // Reverse-DNS app-ids usually ship their icon under the last dot segment.
         return Quickshell.iconPath(root.shortName(appId), true);
     }
