@@ -47,7 +47,7 @@ if ((${#files[@]} == 0)); then
 	chosen=$(mktemp)
 	trap 'rm -f "$chosen"' EXIT
 	# kitty blocks until yazi quits. The title prefix floats it (the kitty-float
-	# rule in hypr/window-workspace-rules.lua).
+	# window rule, in dotfiles-private).
 	kitty --title "kitty-float: sendto $dest" yazi "$start" --chooser-file="$chosen"
 	mapfile -t files <"$chosen"
 	((${#files[@]} > 0)) || exit 0

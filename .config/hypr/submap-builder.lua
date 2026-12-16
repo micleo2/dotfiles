@@ -51,6 +51,16 @@ local function display_key(key)
 	return prefix .. glyph
 end
 
+-- `short` may be a function, for an entry that stands for something different
+-- each time; give it a `visible` too, or the payload is only built once.
+local function short_label(submap_opt)
+	local short = submap_opt.short
+	if type(short) == "function" then
+		short = short()
+	end
+	return short or submap_opt.label
+end
+
 -- The overlay renders one text row per entry ("<key> -> <label>"), nothing
 -- else -- so the payload carries nothing else. An entry's `short` replaces its
 -- label here, where a long one widens its whole column; the keybind index
@@ -65,7 +75,7 @@ local function submap_ipc_payload(submap_name, submap_options_per_key)
 				string.format(
 					'{"key":"%s","label":"%s","shift":"%s"}',
 					json_escape(display_key(key)),
-					json_escape(submap_opt.short or submap_opt.label),
+					json_escape(short_label(submap_opt)),
 					json_escape(variant and (variant.short or variant.label) or "")
 				)
 			)
@@ -228,7 +238,7 @@ end
 
 -- An entry action that runs `cmd` with window rules for the windows it opens.
 -- An exec_cmd that runs `cmd` in a floating, centered kitty. The title prefix
--- is what the kitty-float rule in window-workspace-rules.lua matches; a title
+-- is what the kitty-float window rule (dotfiles-private) matches; a title
 -- match leaves kitty its own class, and with it its icon and name in the top
 -- bar. kitty --title pins the title, so `name` is all the window ever shows.
 function M.kitty_float(name, cmd)

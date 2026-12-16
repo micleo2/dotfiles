@@ -357,7 +357,7 @@ hl.bind(
 	{ locked = true, repeating = true }
 )
 
-require("window-workspace-rules")
+require("private").load_common("window-workspace-rules")
 
 -------------------
 ----- DISPLAY -----

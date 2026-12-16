@@ -14,6 +14,11 @@
 --
 -- Every app has a workspace to itself, or shares one by name (M.place).
 --
+-- Any other app is a guest (M.place_guests): it has no letter, so it gets a
+-- number, the lowest free one when its first window opens, until its last one
+-- closes. Its windows carry the number as a guest-<n> tag, which is where the
+-- bar reads it and what keeps it across a config reload.
+--
 -- A split is two tiled windows alone on a workspace named split-<n>. Each
 -- carries a home-<workspace> tag, where it goes when the split ends; the tags
 -- live in Hyprland, so splits outlast a config reload. Whatever leaves one
@@ -22,6 +27,7 @@ local M = {}
 
 local SPLIT = "split-"
 local MAX_SPLITS = 9
+local MAX_GUESTS = 9
 -- How long a started app has to show its window and still land beside.
 local LAUNCH_SECONDS = 30
 
@@ -54,11 +60,11 @@ local function in_split(w)
 	return w.workspace ~= nil and w.workspace.name:find("^" .. SPLIT:gsub("%-", "%%-") .. "%d+$") ~= nil
 end
 
--- Tiled windows matching `keep`, last focused first.
-local function windows(keep)
+-- Tiled windows matching `keep`, or floating ones too, last focused first.
+local function windows(keep, floating_too)
 	local found = {}
 	for _, w in ipairs(hl.get_windows()) do
-		if w.mapped and not w.floating and w.workspace and not w.workspace.special and (not keep or keep(w)) then
+		if w.mapped and (floating_too or not w.floating) and w.workspace and not w.workspace.special and (not keep or keep(w)) then
 			table.insert(found, w)
 		end
 	end
@@ -68,15 +74,24 @@ local function windows(keep)
 	return found
 end
 
--- A tag set at runtime may be listed with a trailing "*".
-local function home_tag(w)
+-- What follows `prefix` in the window's tag that starts with it. A tag set at
+-- runtime may be listed with a trailing "*".
+local function tag_value(w, prefix)
 	local tags = type(w.tags) == "table" and w.tags or { w.tags }
 	for _, tag in ipairs(tags) do
-		local home = tostring(tag):match("^home%-(.-)%*?$")
-		if home then
-			return home
+		tag = tostring(tag):gsub("%*$", "")
+		if tag:sub(1, #prefix) == prefix then
+			return tag:sub(#prefix + 1)
 		end
 	end
+end
+
+local function home_tag(w)
+	return tag_value(w, "home-")
+end
+
+local function guest_number(w)
+	return tonumber(tag_value(w, "guest-") or "")
 end
 
 -- The other half. A window that only opened in the split has no tag yet.
@@ -121,7 +136,7 @@ end
 local function windows_of(target)
 	return windows(function(w)
 		return belongs(target, w)
-	end)
+	end, target.floating)
 end
 
 -- How a dispatcher or a rule refers to a workspace by its name.
@@ -130,15 +145,16 @@ function M.selector(workspace_name)
 end
 local selector = M.selector
 
+local function quote(text)
+	return (text:gsub("[^%w%s_-]", "\\%0"))
+end
+
 -- Have the app's windows open on its own workspace. Floating ones stay where
 -- they were opened; `float` only knows a window's own wish, so windows that a
 -- rule makes float have to be told apart by not_title.
 function M.place(target)
 	if not has_matcher(target) then
 		return
-	end
-	local function quote(text)
-		return (text:gsub("[^%w%s_-]", "\\%0"))
 	end
 	local match = { float = false }
 	if target.class then
@@ -163,9 +179,50 @@ function M.place(target)
 	})
 end
 
+-- Everything without a place goes on `other`, or on `games` when its class
+-- matches one of the regexes. Games are apart from the rest, Steam included,
+-- because going to another window on its workspace can end a fullscreen. Call
+-- this after every M.place.
+function M.place_guests(games)
+	local known = { "", table.unpack(games) }
+	for _, p in ipairs(placed) do
+		if p.target.class then
+			table.insert(known, quote(p.target.class))
+		elseif p.target.prefix then
+			table.insert(known, quote(p.target.prefix) .. ".*")
+		end
+	end
+	hl.window_rule({
+		match = { class = "(?i:" .. table.concat(games, "|") .. ")", float = false },
+		workspace = selector("games"),
+	})
+	hl.window_rule({
+		match = { class = "negative:(?i:" .. table.concat(known, "|") .. ")", float = false },
+		workspace = selector("other"),
+	})
+end
+
+-- A guest by class alone: a floating kitty is still kitty, not a guest.
+local function is_guest(w)
+	local class = (w.class or ""):lower()
+	if class == "" then
+		return false
+	end
+	for _, p in ipairs(placed) do
+		local t = p.target
+		if
+			(t.class and class == t.class:lower())
+			or (t.prefix and class:sub(1, #t.prefix) == t.prefix:lower())
+		then
+			return false
+		end
+	end
+	return true
+end
+
 -- Names of the workspaces apps were given, for monitor rules.
 function M.workspaces()
-	local names, seen = {}, {}
+	local names, seen = { "games", "other" }, { games = true, other = true }
 	for _, p in ipairs(placed) do
 		if not seen[p.workspace] then
 			seen[p.workspace] = true
@@ -194,6 +251,34 @@ end
 
 local function tag(w, change)
 	hl.dispatch(hl.dsp.window.tag({ window = "address:" .. w.address, tag = change }))
+end
+
+-- Number the guests that have none yet, in the order they opened.
+local function number_guests()
+	local guests = windows(is_guest, true)
+	table.sort(guests, function(a, b)
+		return tonumber(a.stable_id, 16) < tonumber(b.stable_id, 16)
+	end)
+	local number_of, taken = {}, {}
+	for _, w in ipairs(guests) do
+		local n = guest_number(w)
+		if n then
+			number_of[w.class], taken[n] = n, true
+		end
+	end
+	for _, w in ipairs(guests) do
+		if not number_of[w.class] then
+			for n = 1, MAX_GUESTS do
+				if not taken[n] then
+					number_of[w.class], taken[n] = n, true
+					break
+				end
+			end
+		end
+		if number_of[w.class] and not guest_number(w) then
+			tag(w, "+guest-" .. number_of[w.class])
+		end
+	end
 end
 
 local function send_home(w)
@@ -482,6 +567,47 @@ function M.new(target, verb)
 	end
 end
 
+local function guest(n)
+	local w = windows(function(o)
+		return guest_number(o) == n
+	end, true)[1]
+	return w and { name = M.guest_name(n), class = w.class, floating = true }
+end
+
+-- What to call guest `n` in a menu, or nil when there is none. Steam games
+-- have only an id for a class, but their title is the name.
+function M.guest_name(n)
+	local w = windows(function(o)
+		return guest_number(o) == n
+	end, true)[1]
+	if w then
+		local name = w.class:find("^steam_app_") and w.title or w.class:match("[^.]+$")
+		return name:lower():sub(1, 12)
+	end
+end
+
+function M.go_guest(n)
+	return function()
+		local target = guest(n)
+		if target then
+			M.go(target)()
+		end
+	end
+end
+
+-- A floating window has no half to give, so only its tiled ones count.
+function M.beside_guest(n)
+	return function()
+		local target = guest(n)
+		if target then
+			target.floating = false
+			if #windows_of(target) > 0 then
+				M.beside(target)()
+			end
+		end
+	end
+end
+
 -- End the split, keeping this window on screen; or, alone, bring back the
 -- last partner, else the window used before this one.
 function M.toggle()
@@ -605,6 +731,7 @@ local function settle()
 			land(find(address))
 		end
 		tidy()
+		number_guests()
 	end, { timeout = 1, type = "oneshot" })
 end
 
@@ -632,5 +759,8 @@ hl.on("window.destroy", function()
 	end, { timeout = 5, type = "oneshot" })
 end)
 hl.on("window.move_to_workspace", settle)
+hl.on("window.class", settle)
+-- A reload starts with the tags already there, but perhaps not on everything.
+settle()
 
 return M
