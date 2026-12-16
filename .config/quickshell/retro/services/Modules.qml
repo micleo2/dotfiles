@@ -31,7 +31,6 @@ Singleton {
     // Every widget the bar can show, in bar order. The control center lists
     // these; it is not one of them, since it is the way back.
     readonly property var list: [
-        { id: "workspaces", label: "Workspaces", everywhere: true },
         { id: "apps", label: "Apps", everywhere: true },
         { id: "window", label: "Focused window", everywhere: true },
         { id: "clock", label: "Clock", everywhere: true },

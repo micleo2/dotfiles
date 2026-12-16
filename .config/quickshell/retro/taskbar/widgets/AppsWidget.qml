@@ -7,8 +7,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
 
-// What is open on this bar's monitor, one cell per place to go: the
-// app-focus counterpart of WorkspacesWidget, drawn the same way. An app is
+// What is open on this bar's monitor, one cell per place to go. An app is
 // one cell however many windows it has, with a mark for each under it. A
 // split (two windows on a split-<n> workspace, see hypr/beside.lua) is one
 // cell with both icons, set like a fraction, and its windows no longer count

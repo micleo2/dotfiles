@@ -4,11 +4,15 @@
 --   name       label, also the window list's header
 --   class      window class, whole, any case
 --   prefix     start of the window class (web apps)
---   title      text found in the window title
---   not_title  Lua patterns; a window whose title matches one is not this app
+--   title      start of the window title
+--   not_title  starts of titles; a window with one of them is not this app
 --   launch     command that opens a window
 --   multi      launching again opens another window
--- With no class, prefix or title the app is started every time.
+--   workspace  where its windows live, when not on one named after the app
+-- A window is the app's when all of class, prefix and title that are given
+-- match. With none of them the app is started every time.
+--
+-- Every app has a workspace to itself, or shares one by name (M.place).
 --
 -- A split is two tiled windows alone on a workspace named split-<n>. Each
 -- carries a home-<workspace> tag, where it goes when the split ends; the tags
@@ -29,6 +33,8 @@ end
 local last_partner = {}
 -- {anchor, target, expires}: the launch that should land beside.
 local pending
+-- {target, workspace, rule} for each app given a workspace.
+local placed = {}
 -- {verb, anchor, windows}: what the open window list shows.
 local choices
 
@@ -85,23 +91,31 @@ end
 
 local function belongs(target, w)
 	local class, title = (w.class or ""):lower(), w.title or ""
-	for _, pattern in ipairs(target.not_title or {}) do
-		if title:find(pattern) then
+	local function starts(text, start)
+		return text:sub(1, #start) == start
+	end
+	for _, start in ipairs(target.not_title or {}) do
+		if starts(title, start) then
 			return false
 		end
 	end
-	if target.class then
-		return class == target.class:lower()
-	elseif target.prefix then
-		return class:sub(1, #target.prefix) == target.prefix:lower()
-	elseif target.title then
-		return title:find(target.title, 1, true) ~= nil
-	end
-	return false
+	return (target.class or target.prefix or target.title) ~= nil
+		and (not target.class or class == target.class:lower())
+		and (not target.prefix or starts(class, target.prefix:lower()))
+		and (not target.title or starts(title, target.title))
 end
 
 local function has_matcher(target)
 	return (target.class or target.prefix or target.title) ~= nil
+end
+
+-- The workspace of the app `w` is a window of, if it has one.
+local function own_workspace(w)
+	for _, p in ipairs(placed) do
+		if belongs(p.target, w) then
+			return p.workspace
+		end
+	end
 end
 
 local function windows_of(target)
@@ -110,8 +124,55 @@ local function windows_of(target)
 	end)
 end
 
-local function selector(workspace_name)
+-- How a dispatcher or a rule refers to a workspace by its name.
+function M.selector(workspace_name)
 	return workspace_name:find("^%d+$") and workspace_name or ("name:" .. workspace_name)
+end
+local selector = M.selector
+
+-- Have the app's windows open on its own workspace. Floating ones stay where
+-- they were opened; `float` only knows a window's own wish, so windows that a
+-- rule makes float have to be told apart by not_title.
+function M.place(target)
+	if not has_matcher(target) then
+		return
+	end
+	local function quote(text)
+		return (text:gsub("[^%w%s_-]", "\\%0"))
+	end
+	local match = { float = false }
+	if target.class then
+		match.class = "(?i:" .. quote(target.class) .. ")"
+	elseif target.prefix then
+		match.class = "(?i:" .. quote(target.prefix) .. ").*"
+	end
+	if target.title then
+		match.title = quote(target.title) .. ".*"
+	elseif target.not_title then
+		local starts = {}
+		for i, start in ipairs(target.not_title) do
+			starts[i] = quote(start)
+		end
+		match.title = "negative:(" .. table.concat(starts, "|") .. ").*"
+	end
+	local workspace = target.workspace or target.name
+	table.insert(placed, {
+		target = target,
+		workspace = workspace,
+		rule = hl.window_rule({ match = match, workspace = selector(workspace) }),
+	})
+end
+
+-- Names of the workspaces apps were given, for monitor rules.
+function M.workspaces()
+	local names, seen = {}, {}
+	for _, p in ipairs(placed) do
+		if not seen[p.workspace] then
+			seen[p.workspace] = true
+			table.insert(names, p.workspace)
+		end
+	end
+	return names
 end
 
 -----------------
@@ -189,9 +250,9 @@ local function pair(anchor, guest)
 
 	-- Home tags first: a window that opened in this split is not its member.
 	local left_behind = not same(anchor, partner(guest)) and partner(guest) or nil
-	-- A window that opened inside the split goes where its anchor goes.
+	-- A guest just started opened on the anchor's workspace, not its own.
 	local anchor_home = home_tag(anchor) or anchor.workspace.name
-	local home = in_split(guest) and anchor_home or guest.workspace.name
+	local home = own_workspace(guest) or (in_split(guest) and anchor_home or guest.workspace.name)
 	if old and home_tag(old) then
 		send_home(old)
 	end
@@ -225,12 +286,38 @@ local function launch(target)
 	hl.dispatch(hl.dsp.exec_cmd(target.launch))
 end
 
+local function set_rule(target, enabled)
+	for _, p in ipairs(placed) do
+		if p.target == target then
+			p.rule:set_enabled(enabled)
+		end
+	end
+end
+
+local function stop_waiting()
+	if pending then
+		set_rule(pending.target, true)
+		pending = nil
+	end
+end
+
 local function launch_alone(target)
+	stop_waiting()
 	launch(target)
 end
 
+-- The app's rule is off meanwhile: its window would show its own workspace
+-- for a moment before joining the split.
 local function launch_beside(target, anchor)
-	pending = { anchor = anchor.address, target = target, expires = os.time() + LAUNCH_SECONDS }
+	stop_waiting()
+	local wait = { anchor = anchor.address, target = target, expires = os.time() + LAUNCH_SECONDS }
+	pending = wait
+	set_rule(target, false)
+	hl.timer(function()
+		if pending == wait then
+			stop_waiting()
+		end
+	end, { timeout = LAUNCH_SECONDS * 1000, type = "oneshot" })
 	launch(target)
 end
 
@@ -435,9 +522,13 @@ end
 ---- EVENTS ----
 ----------------
 
--- Where a window that opened inside a split belongs: with its own app's
--- other windows, else with the split's.
+-- Where a window that opened inside a split belongs: on its app's workspace,
+-- else with that app's other windows, else with the split's.
 local function stray_home(w, members)
+	local own = own_workspace(w)
+	if own then
+		return own
+	end
 	for _, m in ipairs(members) do
 		if m.class == w.class then
 			return home_tag(m)
@@ -479,8 +570,7 @@ local function land(w)
 		return
 	end
 	if os.time() > pending.expires then
-		pending = nil
-		return
+		return stop_waiting()
 	end
 	if not w or not w.mapped or w.floating or not w.workspace then
 		return
@@ -493,7 +583,7 @@ local function land(w)
 	if same(w, anchor) then
 		return
 	end
-	pending = nil
+	stop_waiting()
 	if anchor and (active == nil or same(active, w) or same(active, anchor)) then
 		pair(anchor, w)
 	end
@@ -532,7 +622,15 @@ hl.on("window.title", function(w)
 		on_opened(w)
 	end
 end)
-hl.on("window.destroy", settle)
+-- An app's last window takes its workspace's reason to be on screen with it.
+hl.on("window.destroy", function()
+	settle()
+	hl.timer(function()
+		if not hl.get_active_window() then
+			M.last_app()
+		end
+	end, { timeout = 5, type = "oneshot" })
+end)
 hl.on("window.move_to_workspace", settle)
 
 return M

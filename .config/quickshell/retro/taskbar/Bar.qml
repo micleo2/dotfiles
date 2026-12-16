@@ -118,13 +118,6 @@ Scope {
                     }
 
                     BarSlot {
-                        module: "workspaces"
-                        sourceComponent: Widgets.WorkspacesWidget {
-                            taskbarWindow: taskbar
-                        }
-                    }
-
-                    BarSlot {
                         module: "apps"
                         sourceComponent: Widgets.AppsWidget {
                             barScreen: root.modelData

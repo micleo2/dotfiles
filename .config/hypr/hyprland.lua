@@ -163,11 +163,13 @@ hl.config({
 	},
 })
 
+-- Through the open apps; past the last one there is nothing to make.
 hl.gesture({
 	fingers = 3,
 	direction = "horizontal",
 	action = "workspace",
 })
+hl.config({ gestures = { workspace_swipe_create_new = false } })
 -- Same as SUPER + D: back to the last app.
 hl.gesture({
 	fingers = 3,
@@ -356,7 +358,6 @@ hl.bind(
 )
 
 require("window-workspace-rules")
-require("private").load_common("window-rules")
 
 -------------------
 ----- DISPLAY -----
