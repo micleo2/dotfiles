@@ -10,12 +10,12 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
-    readonly property alias apps: kept.apps
+    readonly property var apps: kept.apps === "" ? [] : kept.apps.split("\n")
 
     // An app not listed yet goes last, where it is about to be added.
     function rank(appId) {
-        const at = kept.apps.indexOf(appId);
-        return at < 0 ? kept.apps.length : at;
+        const at = root.apps.indexOf(appId);
+        return at < 0 ? root.apps.length : at;
     }
 
     function sync() {
@@ -33,11 +33,9 @@ Singleton {
             age[app] = Math.min(age[app] ?? Number.MAX_VALUE, isNaN(id) ? Number.MAX_VALUE : id);
         }
         // A window whose app is not known yet would look like one that closed.
-        const stay = kept.apps.filter(app => unresolved || app in age);
+        const stay = root.apps.filter(app => unresolved || app in age);
         const added = Object.keys(age).filter(app => !stay.includes(app)).sort((a, b) => age[a] - age[b]);
-        const next = stay.concat(added);
-        if (next.join("\n") !== kept.apps.join("\n"))
-            kept.apps = next;
+        kept.apps = stay.concat(added).join("\n");
     }
 
     // Every window, with what decides its app, so that any change syncs.
@@ -50,7 +48,8 @@ Singleton {
 
         reloadableId: "appOrder"
 
-        property var apps: []
+        // One per line: an array does not outlive the shell that made it.
+        property string apps: ""
 
         onLoaded: settle.restart()
         onReloaded: settle.restart()
