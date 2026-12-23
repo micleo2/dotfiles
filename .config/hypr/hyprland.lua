@@ -291,6 +291,7 @@ end
 -- (scrolling), or the master column between half and two thirds (master).
 -- Hyprland can't report a workspace's mfact, so it is tracked here; a
 -- workspace starts at 0.5, so the first press goes to 0.67.
+local solo_border = require("solo-border")
 local master_wide = {}
 hl.on("workspace.created", function(workspace)
 	if workspace then
@@ -309,6 +310,7 @@ hl.bind(M("I"), function()
 		master_wide[workspace.name] = wide
 		hl.dispatch(hl.dsp.layout(wide and "mfact exact 0.67" or "mfact exact 0.5"))
 	end
+	solo_border.refresh()
 end)
 
 -- Move window with M+arrows

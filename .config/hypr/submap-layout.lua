@@ -5,6 +5,7 @@
 -- workspace is already using is left out of the overlay.
 local submap_builder = require("submap-builder")
 local selector = require("beside").selector
+local solo_border = require("solo-border")
 
 -- `direction` is a scrolling-layout option: "right" grows columns to the
 -- right (scroll horizontally), "down" grows them downwards (scroll
@@ -35,6 +36,7 @@ local function set_layout(layout)
 			return
 		end
 		hl.workspace_rule({ workspace = selector(workspace.name), layout = layout })
+		solo_border.refresh()
 	end
 end
 
