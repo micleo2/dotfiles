@@ -40,7 +40,9 @@ Ui.Chip {
         }
 
         Repeater {
-            model: Modules.list
+            // By label: the list itself is in bar order, which reads as no
+            // order at all in a column of names.
+            model: Modules.list.slice().sort((a, b) => a.label.localeCompare(b.label))
 
             Ui.PopupToggle {
                 required property var modelData
