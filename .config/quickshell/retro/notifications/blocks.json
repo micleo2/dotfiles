@@ -15,6 +15,10 @@
         {
             "app": "Claude",
             "text": "waiting for your input"
+        },
+        {
+            "app": "TailRemote",
+            "text": "TailRemote ready"
         }
     ]
 }

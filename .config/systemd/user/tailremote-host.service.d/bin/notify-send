@@ -1,6 +1,0 @@
-#!/bin/sh
-# Drops tailremote's startup toast; every other notification goes through.
-for arg; do
-    [ "$arg" = "TailRemote ready" ] && exit 0
-done
-exec /usr/bin/notify-send "$@"
