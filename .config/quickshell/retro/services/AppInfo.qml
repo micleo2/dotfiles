@@ -1,10 +1,36 @@
 pragma Singleton
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
+import ".."
 
 // A window class resolved to its application: desktop entry, icon, name.
 Singleton {
     id: root
+
+    // Icons kept in the private checkout for apps that ship none of their
+    // own: quickshell/icons/<window class>.png (or .svg), checked before the
+    // desktop entry and the icon theme. The folder is watched, so a file
+    // added there shows without restarting the shell.
+    property var privateIcons: ({})
+
+    FolderListModel {
+        id: privateIconFiles
+
+        folder: "file://" + Settings.privateDir + "/quickshell/icons"
+        nameFilters: ["*.png", "*.svg"]
+        showDirs: false
+        onStatusChanged: root.readPrivateIcons()
+        onCountChanged: root.readPrivateIcons()
+    }
+
+    function readPrivateIcons() {
+        const icons = {};
+        for (let i = 0; i < privateIconFiles.count; i++)
+            // Only the extension goes: classes like org.foo.App keep their dots.
+            icons[String(privateIconFiles.get(i, "fileName")).replace(/\.[^.]+$/, "")] = String(privateIconFiles.get(i, "fileUrl"));
+        root.privateIcons = icons;
+    }
 
     // chromium --app windows carry the forced chrome-<host>__<path>-<profile>
     // class, and webapp launchers record it as StartupWMClass, so
@@ -22,6 +48,10 @@ Singleton {
     function icon(appId) {
         if (appId === "")
             return "";
+
+        const own = root.privateIcons[appId] ?? root.privateIcons[appId.toLowerCase()];
+        if (own !== undefined)
+            return own;
 
         const found = root.entry(appId);
         if (found !== null && found !== undefined && found.icon !== "") {
