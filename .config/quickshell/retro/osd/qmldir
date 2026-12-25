@@ -1,2 +1,3 @@
 module Osd
 LcdOsd 1.0 LcdOsd.qml
+Screenshot 1.0 Screenshot.qml

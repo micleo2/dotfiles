@@ -26,6 +26,8 @@ Scope {
 
     Osd.LcdOsd {}
 
+    Osd.Screenshot {}
+
     Submap.SubmapOverlay {}
 
     Notifications_.Toasts {}

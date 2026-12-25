@@ -12,6 +12,15 @@ local submap_options_per_key = {
 	["SHIFT+R"] = { label = "toggle-recording-region", exec_cmd = "sleep 0.1 && gsr-ui-cli toggle-record-region" },
 	s = { label = "screenshot", exec_cmd = "sleep 0.1 && gsr-ui-cli take-screenshot" },
 	["SHIFT+S"] = { label = "screenshot-region", exec_cmd = "sleep 0.1 && gsr-ui-cli take-screenshot-region" },
+	-- Timed: the shell counts down three seconds (osd/Screenshot.qml), then
+	-- runs screenshot.sh. For a menu or hover state that a held key would
+	-- close. The region is drawn first, then the countdown starts; pressing
+	-- the key again while it counts cancels.
+	t = { label = "screenshot-timer", exec_cmd = "qs -c retro ipc call screenshot timer screen" },
+	["SHIFT+T"] = {
+		label = "screenshot-region-timer",
+		exec_cmd = "sleep 0.1 && qs -c retro ipc call screenshot timer region",
+	},
 	w = { label = "screenshot-window", exec_cmd = "sleep 0.1 && ~/dotfiles/scripts/screenshot.sh window" },
 	-- CTRL variants: clipboard only, nothing saved to disk. gsr-ui has no
 	-- per-call switch for that, so these go through grim instead.

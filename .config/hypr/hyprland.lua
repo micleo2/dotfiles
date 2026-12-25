@@ -87,6 +87,18 @@ hl.layer_rule({
 	match = { namespace = "qs-submap-overlay" },
 	no_anim = true,
 })
+-- And for the screenshot countdown and flash: the countdown has to be gone
+-- 0.1s before the capture, and the flash fades itself.
+hl.layer_rule({
+	name = "no-anim-qs-screenshot-timer",
+	match = { namespace = "qs-screenshot-timer" },
+	no_anim = true,
+})
+hl.layer_rule({
+	name = "no-anim-qs-screenshot-flash",
+	match = { namespace = "qs-screenshot-flash" },
+	no_anim = true,
+})
 -- Same for the notification stack: an LCD module switches on, it does not
 -- fade in.
 hl.layer_rule({
